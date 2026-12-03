@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% if current == "balances" %}
+<section class="leave-top">
+  <article class="card leave-pending">
+    <h3>Pending leave requests</h3>
+    {% if pending %}
+      <ul class="list">
+        {% for item in pending %}
+          <li>{{ item.leave_type.name }} · {{ item.start_date|pretty_date }} – {{ item.end_date|pretty_date }} · {{ item.days }} days</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p><strong>No pending leave requests</strong></p>
+      <p class="muted">Request leave on the right.</p>
+    {% endif %}
+  </article>
+  <article class="card leave-actions">
+    <form method="get">
+      <input type="hidden" name="tab" value="balances">
+      <select class="input" name="year" onchange="this.form.submit()">
+        <option value="2026" {% if year == 2026 %}selected{% endif %}>Jan 2026 – Dec 2026</option>
+        <option value="2025" {% if year == 2025 %}selected{% endif %}>Jan 2025 – Dec 2025</option>
+      </select>
+    </form>
+    <a class="btn" href="{% url 'leave:apply' %}">Request leave</a>
+    <a href="?tab=policy&amp;type=casual&amp;year={{ year }}">Leave policy explanation</a>
+  </article>
+</section>
+
+<section class="card">
+  <h3>My leave stats</h3>
+  <div class="leave-stats">
+    <div>
+      <h4>Weekly pattern</h4>
+      <div class="bar-row">
+        {% for bar in week_bars %}
+          <span><i style="height: {% widthratio bar.count week_max 48 %}px"></i><small>{{ bar.label }}</small></span>
+        {% endfor %}
+      </div>
+    </div>
+    <div>
+      <h4>Consumed leave types</h4>
+      {% if consumed %}
+        <ul class="list">{% for item in consumed %}<li><b style="color: {{ item.color }}">{{ item.used }}</b> {{ item.name }}</li>{% endfor %}</ul>
+      {% else %}
+        <p class="muted">No leave consumed in {{ year }}.</p>
+      {% endif %}
+    </div>
+    <div>
+      <h4>Monthly stats</h4>
+      <div class="bar-row months">
+        {% for bar in month_bars %}
+          <span><i style="height: {% widthratio bar.count month_max 48 %}px"></i><small>{{ bar.label }}</small></span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h3>Leave balances</h3>
+  <div class="leave-balances">
+    {% for card in cards %}
+      <article class="card balance-card">
+        <div class="card-title">
+          <h3>{{ card.type.name }}</h3>
+          <a href="?tab=policy&amp;type={{ card.type.code }}&amp;year={{ year }}">View details</a>
+        </div>
+        {% if card.has_balance %}
+          <div class="balance-ring">
+            <span class="ring" style="--pct: {{ card.percent }}; --tone: {{ card.type.color }}"><span>{{ card.available|floatformat:"-2" }} days<br>available</span></span>
+          </div>
+          <dl>
+            <div><dt>Available</dt><dd>{{ card.available|floatformat:"-2" }} day</dd></div>
+            <div><dt>Consumed</dt><dd>{{ card.used|floatformat:"-2" }} day</dd></div>
+            {% if card.accrued %}<div><dt>Accrued so far</dt><dd>{{ card.accrued|floatformat:"-2" }} days</dd></div>{% endif %}
+            <div><dt>Annual quota</dt><dd>{{ card.quota|floatformat:"-2" }} days</dd></div>
+          </dl>
+        {% else %}
+          <p class="muted">No data to display.</p>
+          <dl><div><dt>Consumed</dt><dd>{{ card.used }} day</dd></div></dl>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+  {% if others %}
+    <p class="muted">Other leave types available: {% for row in others %}<a href="?tab=policy&amp;type={{ row.leave_type.code }}&amp;year={{ year }}">{{ row.leave_type.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h3>Leave history</h3>
+  <form class="filters" method="get">
+    <input type="hidden" name="tab" value="history">
+    <input type="hidden" name="year" value="{{ year }}">
+    <label>Leave type
+      <select class="input" name="leave_type" onchange="this.form.submit()">
+        <option value="">All</option>
+        {% for code, label in policy_types %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Status
+      <select class="input" name="status" onchange="this.form.submit()">
+        <option value="">All</option>
+        <option value="pending">Pending</option>
+        <option value="approved">Approved</option>
+        <option value="rejected">Rejected</option>
+      </select>
+    </label>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Leave dates</th><th>Leave type</th><th>Status</th><th>Requested by</th><th>Action taken on</th><th>Leave note</th><th>Reject / cancellation reason</th></tr>
+      </thead>
+      <tbody>
+        {% for item in requests %}
+          <tr>
+            <td>{{ item.start_date|pretty_date }}{% if item.end_date != item.start_date %} – {{ item.end_date|pretty_date }}{% endif %}</td>
+            <td>{{ item.leave_type.name }}</td>
+            <td>{{ item.get_status_display }}</td>
+            <td>{{ employee.full_name }}</td>
+            <td>{% if item.decided_at %}{{ item.decided_at|pretty_date }}{% else %}—{% endif %}</td>
+            <td>{{ item.reason }}</td>
+            <td>{{ item.decision_note|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7">No leave requests in {{ year }}.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% elif current == "policy" %}
+<section class="card policy">
+  <h2>Leave policy explanation</h2>
+  <div class="att-subtabs">
+    {% for code, label in policy_types %}
+      <a class="{% if policy_code == code %}on{% endif %}" href="?tab=policy&amp;type={{ code }}&amp;year={{ year }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <h3>{{ policy.name }}</h3>
+  <p>{{ policy.summary }}</p>
+  {% if policy.empty %}
+    <p class="muted">{{ policy.empty }}</p>
+  {% elif policy.available %}
+    <div class="balance-ring">
+      <span class="ring" style="--pct: 70; --tone: {{ policy.color }}"><span>{{ policy.available }} days<br>available</span></span>
+    </div>
+  {% endif %}
+  <h3>Leave quota</h3>
+  <div class="policy-note">{{ policy.quota_line }}</div>
+  {% if policy.extra_quota %}<p>{{ policy.extra_quota }}</p>{% endif %}
+  {% if policy.rows %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Change (days)</th><th>Balance (days)</th></tr></thead>
+        <tbody>
+          {% for date, change, balance in policy.rows %}
+            <tr><td>{{ date }}</td><td>{{ change }}</td><td>{{ balance }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">{{ legend }}</p>
+  {% endif %}
+  {% if policy.accrual_note %}
+    <h3>Leave accrual</h3>
+    <div class="policy-note">{{ policy.accrual_note }}</div>
+    <p>{{ policy.accrual_title }}</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Quarter</th><th>Accrual days</th></tr></thead>
+        <tbody>{% for quarter, days in policy.accrual_rows %}<tr><td>{{ quarter }}</td><td>{{ days }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <div class="policy-note">{{ policy.accrual_plan }}</div>
+    <p>{{ policy.accrual_limit }}</p>
+  {% endif %}
+  <h3>Applying for a leave</h3>
+  <p>{{ policy.apply_intro }}</p>
+  <div class="policy-note">{{ policy.apply_note }}</div>
+  <h3>Restriction for applying leave</h3>
+  <p>The following restrictions are enforced that can prevent you from applying a leave.</p>
+  <ul>{% for rule in policy.restrictions %}<li>{{ rule }}</li>{% endfor %}</ul>
+  {% if policy.after_joining %}
+    <h3>Restrictions after joining</h3>
+    <p>{{ policy.after_joining }}</p>
+  {% endif %}
+  {% if policy.year_end %}
+    <h3>Leave balances at the end of the year (Dec 2026)</h3>
+    {% for line in policy.year_end %}<p>{{ line }}</p>{% endfor %}
+  {% endif %}
+</section>
+{% elif current == "history" %}
+<section class="card">
+  <h3>Leave history</h3>
+  <form class="filters" method="get">
+    <input type="hidden" name="tab" value="history">
+    <input type="hidden" name="year" value="{{ year }}">
+    <label>Leave type
+      <select class="input" name="leave_type" onchange="this.form.submit()">
+        <option value="">All</option>
+        {% for code, label in policy_types %}<option value="{{ code }}" {% if chosen_type == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Status
+      <select class="input" name="status" onchange="this.form.submit()">
+        <option value="">All</option>
+        <option value="pending" {% if chosen_status == "pending" %}selected{% endif %}>Pending</option>
+        <option value="approved" {% if chosen_status == "approved" %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if chosen_status == "rejected" %}selected{% endif %}>Rejected</option>
+      </select>
+    </label>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Leave dates</th><th>Leave type</th><th>Status</th><th>Leave note</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for item in items %}
+          <tr>
+            <td>{{ item.start_date|pretty_date }} – {{ item.end_date|pretty_date }}</td>
+            <td>{{ item.leave_type.name }}</td>
+            <td>{{ item.get_status_display }}</td>
+            <td>{{ item.reason }}</td>
+            <td>{{ item.decision_note|default:"—" }}</td>
+          </tr>
+        {% empty %}<tr><td colspan="5">No leave yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+  <ul class="list">{% for item in items %}<li>{{ item.employee.full_name }} · {{ item.leave_type.name }} · {{ item.start_date|pretty_date }} – {{ item.end_date|pretty_date }} · {{ item.get_status_display }}</li>{% empty %}<li>No team leave nearby.</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

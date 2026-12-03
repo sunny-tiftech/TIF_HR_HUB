@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+<section class="quick-access">
+  <h2>Quick Access</h2>
+  <a class="card quick-inbox" href="{% url 'portal:inbox' %}">
+    <span class="quick-label">Inbox</span>
+    <div class="quick-row">
+      <strong>{{ inbox_count }}</strong>
+      <p>Tasks waiting for your approval. Please click on take action for more details.</p>
+      <span class="take-action">Take Action</span>
+    </div>
+  </a>
+</section>
+<div class="dash">
+  <div class="dash-side">
+    <section class="card holiday-card" data-holiday-carousel data-start="{{ holiday_start }}">
+      <div class="holiday-top">
+        <span class="kicker">Holiday</span>
+        {% if holidays|length > 1 %}
+          <div class="holiday-arrows">
+            <button type="button" class="hol-arrow" data-hol-prev aria-label="Previous holiday">‹</button>
+            <button type="button" class="hol-arrow" data-hol-next aria-label="Next holiday">›</button>
+          </div>
+        {% endif %}
+      </div>
+      <div class="holiday-viewport">
+        <div class="holiday-track">
+          {% for holiday in holidays %}
+            <div class="holiday-slide">
+              <strong>{{ holiday.name }}</strong>
+              <span>{{ holiday.holiday_date|date:"D, j F Y" }}{% if holiday.is_optional %} · Optional{% endif %}</span>
+            </div>
+          {% empty %}
+            <div class="holiday-slide">
+              <strong>No holiday ahead</strong>
+              <span>The calendar is clear from today.</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+      <a class="holiday-all" href="{% url 'attendance:holidays' %}">View all holidays</a>
+    </section>
+
+    <section class="card status-card">
+      <h3>On leave today</h3>
+      <ul>
+        {% for item in on_leave %}
+          <li><b>{{ item.employee.full_name }}</b><span>{{ item.leave_type.name }}</span></li>
+        {% empty %}
+          <li class="quiet">Everyone is working today.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="card status-card">
+      <h3>Working remotely</h3>
+      <ul>
+        {% for item in remote %}
+          <li><b>{{ item.employee.full_name }}</b><span>{{ item.get_kind_display }}</span></li>
+        {% empty %}
+          <li class="quiet">Everyone is at the office.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="card time-card">
+      <div class="time-head">
+        <span class="kicker">Time today</span>
+        <span class="time-date">{{ today|date:"D, j M Y" }}</span>
+      </div>
+      <strong id="clock">—</strong>
+      {% if me %}
+        <form class="time-actions" method="post" action="{% url 'attendance:clock' %}">
+          {% csrf_token %}
+          <input type="hidden" name="direction" value="{{ next_direction }}">
+          <input type="hidden" name="source" value="web">
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button class="btn clock-btn" type="submit">{% if next_direction == "in" %}Web clock-in{% else %}Web clock-out{% endif %}</button>
+        </form>
+        <form class="time-actions" method="post" action="{% url 'attendance:clock' %}">
+          {% csrf_token %}
+          <input type="hidden" name="direction" value="{{ next_direction }}">
+          <input type="hidden" name="source" value="remote">
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <label class="remote-label" for="remote-note">Working off-site</label>
+          <input id="remote-note" class="input" name="note" placeholder="Where are you working from?" required>
+          <button class="btn clock-btn clock-remote" type="submit">Remote clock</button>
+        </form>
+        {% if punches %}
+          <ul class="punch-log">
+            {% for punch in punches %}
+              <li><b>{{ punch.punched_at|date:"H:i" }}</b><span>{{ punch.get_direction_display }} · {{ punch.get_source_display }}</span></li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% else %}
+        <p>This login is not linked to an employee record.</p>
+      {% endif %}
+    </section>
+
+    <section class="card leave-card">
+      <div class="card-title">
+        <h3>Leave balances</h3>
+        <a href="{% url 'me:leave' %}">View all</a>
+      </div>
+      <div class="leave-rings">
+        {% for item in balances %}
+          {% if item.quota > 0 %}
+            <div class="ring-wrap">
+              <div class="ring" style="--pct: {{ item.percent }}; --tone: {{ item.row.leave_type.color }}">
+                <span>{{ item.available|floatformat:"-1" }}</span>
+              </div>
+              <b>{{ item.row.leave_type.name }}</b>
+              <small>of {{ item.quota|floatformat:"-1" }}</small>
+            </div>
+          {% endif %}
+        {% empty %}
+          <p class="quiet">No balances for this year.</p>
+        {% endfor %}
+      </div>
+      <a class="btn" href="{% url 'leave:apply' %}">Request leave</a>
+    </section>
+  </div>
+
+  <div class="dash-main">
+    <section class="card celebrate">
+      <div class="card-title">
+        <h3>Celebrations · {{ today|date:"F" }}</h3>
+        <a href="{% url 'portal:celebrations' %}">View full list</a>
+      </div>
+      <div class="celebrate-box">
+        <input type="radio" name="cel" id="cel-b" checked>
+        <input type="radio" name="cel" id="cel-a">
+        <input type="radio" name="cel" id="cel-n">
+        <div class="cel-nav">
+          <label for="cel-b">
+            <i class="mark mark-b" aria-hidden="true">🎂</i>
+            <span><b>{{ birthdays|length }}</b> Birthdays</span>
+          </label>
+          <label for="cel-a">
+            <i class="mark mark-a" aria-hidden="true">🏆</i>
+            <span><b>{{ anniversaries|length }}</b> Work anniversaries</span>
+          </label>
+          <label for="cel-n">
+            <i class="mark mark-n" aria-hidden="true">✨</i>
+            <span><b>{{ new_joinees|length }}</b> New joinees</span>
+          </label>
+        </div>
+        <div class="cel-pane cel-b">
+          <ul>
+            {% for person in birthdays %}
+              <li><span class="avatar">{{ person.full_name|initials }}</span><span><b>{{ person.full_name }}</b><small>{{ person.date_of_birth|date:"j M" }} · {{ person.department.name }}</small></span></li>
+            {% empty %}<li class="quiet">No birthdays today or later this month.</li>{% endfor %}
+          </ul>
+        </div>
+        <div class="cel-pane cel-a">
+          <ul>
+            {% for person in anniversaries %}
+              <li><span class="avatar">{{ person.full_name|initials }}</span><span><b>{{ person.full_name }}</b><small>Joined {{ person.date_of_joining|date:"Y" }} · {{ person.department.name }}</small></span></li>
+            {% empty %}<li class="quiet">No anniversaries today or later this month.</li>{% endfor %}
+          </ul>
+        </div>
+        <div class="cel-pane cel-n">
+          <ul>
+            {% for person in new_joinees %}
+              <li><span class="avatar">{{ person.full_name|initials }}</span><span><b>{{ person.full_name }}</b><small>Joined {{ person.date_of_joining|date:"j M" }} · {{ person.designation.name }}</small></span></li>
+            {% empty %}<li class="quiet">No joinings today or later this month.</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section class="engage-board">
+      {% include "includes/composer.html" with prefix="home" next=request.get_full_path %}
+      <div class="feed-view">
+        <div class="card-title">
+          <h3>Wall</h3>
+          <a href="{% url 'engage:wall' %}">Open the wall</a>
+        </div>
+        <div class="feed-list">
+          {% include "includes/feed.html" %}
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+  const node = document.getElementById("clock");
+  const tick = () => { node.textContent = new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }); };
+  tick();
+  setInterval(tick, 1000);
+</script>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% if config %}
+  <ul class="list">
+    <li>Fiscal year {{ config.fiscal_year }}</li>
+    <li>PF employee {{ config.pf_employee_percent }}% on wages up to {{ config.pf_wage_ceiling }}</li>
+    <li>ESI employee {{ config.esi_employee_percent }}% / employer {{ config.esi_employer_percent }}% up to gross {{ config.esi_wage_ceiling }}</li>
+    <li>Standard deduction {{ config.standard_deduction }} · cess {{ config.tax_cess_percent }}%</li>
+  </ul>
+{% endif %}
+<h3 class="serif">Professional tax</h3>
+<ul class="list">{% for slab in slabs %}<li>{{ slab.state }} · {{ slab.min_gross }}–{{ slab.max_gross }} · {{ slab.monthly_tax }}</li>{% endfor %}</ul>
+<h3 class="serif">Income tax slabs</h3>
+<ul class="list">{% for slab in tax_slabs %}<li>{{ slab.fiscal_year }} {{ slab.regime }} up to {{ slab.upto_amount }} at {{ slab.rate_percent }}%</li>{% endfor %}</ul>
+{% endblock %}

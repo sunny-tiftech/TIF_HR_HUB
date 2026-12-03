@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+
+{% if tab == "approvals" %}
+<section class="attend-block">
+  <h2>Pending Attendance Regularization Approvals</h2>
+  {% if regularizations %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Date</th><th>Requested in</th><th>Requested out</th><th>Reason</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in regularizations %}
+        <tr>
+          <td>{{ item.employee.full_name }}<small>{{ item.employee.employee_code }}</small></td>
+          <td>{{ item.work_date|date:"d M Y" }}</td>
+          <td>{{ item.requested_in|time:"H:i" }}</td>
+          <td>{{ item.requested_out|time:"H:i" }}</td>
+          <td>{{ item.reason }}</td>
+          <td>{% include "portal/attend_decide.html" with kind="regularization" pk=item.pk %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="cheer">Hooray, no pending attendance regularization approvals!</p>{% endif %}
+</section>
+
+<section class="attend-block">
+  <h2>Pending Work from Home/On Duty Approvals</h2>
+  {% if remote_work %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Reason</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in remote_work %}
+        <tr>
+          <td>{{ item.employee.full_name }}<small>{{ item.employee.employee_code }}</small></td>
+          <td>{{ item.get_kind_display }}</td>
+          <td>{{ item.start_date|date:"d M Y" }}</td>
+          <td>{{ item.end_date|date:"d M Y" }}</td>
+          <td>{{ item.reason }}</td>
+          <td>{% include "portal/attend_decide.html" with kind="remote" pk=item.pk %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="cheer">Hooray, no pending work from home/on duty approvals!</p>{% endif %}
+</section>
+
+<section class="attend-block">
+  <h2>Pending Remote Clock-in Requests</h2>
+  <form class="filter-row" method="get">
+    <input type="hidden" name="tab" value="approvals">
+    <label>Department<select name="department"><option value="">All</option>{% for name in departments %}<option {% if clock_department == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Location<select name="location"><option value="">All</option>{% for name in locations %}<option {% if clock_location == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Request Status<select name="status"><option value="pending" {% if clock_status == "pending" %}selected{% endif %}>Pending</option><option value="approved" {% if clock_status == "approved" %}selected{% endif %}>Approved</option><option value="rejected" {% if clock_status == "rejected" %}selected{% endif %}>Rejected</option><option value="all" {% if clock_status == "all" %}selected{% endif %}>All</option></select></label>
+    <label class="grow">Search<input name="q" value="{{ clock_query }}" placeholder="Search"></label>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="remote">
+    <div class="bulk-row">
+      <button class="btn" name="action" value="approve">Approve</button>
+      <button class="btn ghost" name="action" value="reject">Reject</button>
+      <span>Total {{ remote_clocks|length }}</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th></th><th>Employee</th><th>Employee Number</th><th>Department</th><th>Location</th><th>Business Unit</th><th>Legal Entity</th><th>Attendance Date</th><th>Attendance Note</th><th>Status</th><th>Last Action By</th><th>Next Approver</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for punch in remote_clocks %}
+          <tr>
+            <td><input type="checkbox" name="punch" value="{{ punch.pk }}"></td>
+            <td>{{ punch.employee.full_name }}<small>{{ punch.employee.designation.name }}</small></td>
+            <td>{{ punch.employee.employee_code }}</td>
+            <td>{{ punch.employee.department.name }}</td>
+            <td>{{ punch.employee.location.name }}</td>
+            <td>{{ punch.employee.business_unit.name }}</td>
+            <td>{{ company.legal_name }}</td>
+            <td>{{ punch.punched_at|date:"d M Y" }}</td>
+            <td>{{ punch.note|default:"—" }}</td>
+            <td>{{ punch.review_status|title }}</td>
+            <td>Not Available</td>
+            <td>Not Available</td>
+            <td class="row-actions">
+              <button class="icon ok" name="action" value="approve" formaction="" onclick="this.form.querySelectorAll('input[name=punch]').forEach(box => box.checked = box.value === '{{ punch.pk }}')">✓</button>
+              <button class="icon no" name="action" value="reject" onclick="this.form.querySelectorAll('input[name=punch]').forEach(box => box.checked = box.value === '{{ punch.pk }}')">✕</button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="13"><p class="cheer">Hooray, no pending remote clock-in requests!</p></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+</section>
+
+<section class="attend-block">
+  <h2>Pending Partial Day Approvals</h2>
+  {% if partials %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Date</th><th>From</th><th>To</th><th>Reason</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in partials %}
+        <tr>
+          <td>{{ item.employee.full_name }}<small>{{ item.employee.employee_code }}</small></td>
+          <td>{{ item.work_date|date:"d M Y" }}</td>
+          <td>{{ item.from_time|time:"H:i" }}</td>
+          <td>{{ item.to_time|time:"H:i" }}</td>
+          <td>{{ item.reason }}</td>
+          <td>{% include "portal/attend_decide.html" with kind="partial" pk=item.pk %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="cheer">Hooray, no pending partial day approvals!</p>{% endif %}
+</section>
+
+{% elif tab == "overtime" %}
+<section class="attend-block">
+  <h2>Overtime (OT) Approvals</h2>
+  {% if overtime %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Date</th><th>Hours</th><th>Reason</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in overtime %}
+        <tr>
+          <td>{{ item.employee.full_name }}</td>
+          <td>{{ item.work_date|date:"d M Y" }}</td>
+          <td>{{ item.minutes }} min</td>
+          <td>{{ item.reason }}</td>
+          <td>{% include "portal/attend_decide.html" with kind="overtime" pk=item.pk %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="cheer">Hooray, no pending overtime approvals!</p>{% endif %}
+</section>
+
+{% elif tab == "penalties" %}
+<section class="attend-block">
+  <h2>Regularize &amp; Cancel Penalties</h2>
+  <p class="info-banner">Employees who are already regularised or have pending regularisation requests will not be shown.</p>
+  <form class="filter-row" method="get">
+    <input type="hidden" name="tab" value="penalties">
+    <label>From<input type="date" name="from" value="{{ start }}"></label>
+    <label>To<input type="date" name="to" value="{{ end }}"></label>
+    <label>Status<select name="status"><option>Penalised</option></select></label>
+    <label>Department<select name="department"><option value="">All</option>{% for name in departments %}<option {% if department == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Location<select name="location"><option value="">All</option>{% for name in locations %}<option {% if location == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="grow">Search<input name="q" value="{{ query }}" placeholder="Search"></label>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="regularize">
+    {% if penalties %}
+    <div class="bulk-row"><button class="btn" type="submit">Regularise selected</button></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Employee</th><th>Employee Number</th><th>Department</th><th>Location</th><th>Date</th><th>Status</th><th>Late minutes</th></tr></thead>
+        <tbody>
+          {% for day in penalties %}
+          <tr>
+            <td><input type="checkbox" name="day" value="{{ day.pk }}"></td>
+            <td>{{ day.employee.full_name }}</td>
+            <td>{{ day.employee.employee_code }}</td>
+            <td>{{ day.employee.department.name }}</td>
+            <td>{{ day.employee.location.name }}</td>
+            <td>{{ day.work_date|date:"d M Y" }}</td>
+            <td>{% if day.late_minutes %}Late{% else %}Absent{% endif %}</td>
+            <td>{{ day.late_minutes }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="attend-empty">
+      <strong>Regularize &amp; Cancel Penalties</strong>
+      <p>You can regularise employees attendance in bulk within given date range</p>
+    </div>
+    {% endif %}
+  </form>
+</section>
+
+{% elif tab == "shifts" %}
+<section class="attend-block">
+  <h2>Shift &amp; Weekly Off Approvals</h2>
+  <h3>Shift Approvals</h3>
+  <p class="muted">{{ shift_note }}</p>
+  <p class="cheer">Hooray, no pending Shift change and Shift assignment approvals!</p>
+  <h3>Weekly Off Approvals</h3>
+  <p class="muted">{{ weekly_note }}</p>
+  <p class="cheer">Hooray, no pending Weekly Off assignment approvals!</p>
+</section>
+
+{% elif tab == "efforts" %}
+<form class="range-form" method="get">
+  <input type="hidden" name="tab" value="efforts">
+  <label>From<input type="date" name="from" value="{{ start }}"></label>
+  <label>To<input type="date" name="to" value="{{ end }}"></label>
+  <button class="btn" type="submit">Apply</button>
+</form>
+<section class="chart-card">
+  <header><h2>On Time Leaderboard</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+  <div class="chart-split">
+    <ol class="board">
+      {% for row in on_time_board %}
+      <li><b>{{ row.person.full_name|initials }}</b><div><strong>{{ row.person.full_name }}</strong><span>{{ row.person.designation.name }}</span></div><em>{{ row.on_time }} / {{ row.working }} Working Days<br>{{ row.percent }}%</em></li>
+      {% empty %}<li class="quiet">No working days in this range.</li>{% endfor %}
+    </ol>
+    <div>
+      <div class="bars">{% for bar in on_time_bars %}<span style="height: {{ bar.height }}px" title="{{ bar.value }}"><i>{{ bar.label }}</i></span>{% endfor %}</div>
+      <div class="chart-stats"><span>AVG. EMPLOYEES ON-TIME<strong>{{ on_time_stats.avg }} Employees</strong></span><span>LEAST ON-TIME ARRIVAL<strong>{{ on_time_stats.least }} Employees</strong></span><span>MAXIMUM ON-TIME ARRIVAL<strong>{{ on_time_stats.max }} Employees</strong></span></div>
+    </div>
+  </div>
+</section>
+<section class="chart-card">
+  <header><h2>Avg. Work Hours Leaderboard</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+  <div class="chart-split">
+    <ol class="board">
+      {% for row in hours_board %}
+      <li><b>{{ row.person.full_name|initials }}</b><div><strong>{{ row.person.full_name }}</strong><span>{{ row.person.designation.name }}</span></div><em>Avg. {{ row.average }} hrs./day<br>{{ row.total }} hrs worked</em></li>
+      {% empty %}<li class="quiet">No work hours in this range.</li>{% endfor %}
+    </ol>
+    <div>
+      <svg class="line-chart" viewBox="0 0 640 140" role="img" aria-label="Average work hours"><polyline points="{{ hour_points }}" /></svg>
+      <div class="axis">{% for label in labels %}<span>{{ label }}</span>{% endfor %}</div>
+      <div class="chart-stats"><span>AVG. WORK HOURS<strong>{{ hour_stats.avg }}</strong></span><span>LEAST AVG. WORK HOURS<strong>{{ hour_stats.least }}</strong></span><span>MAX. AVG. WORK HOURS<strong>{{ hour_stats.max }}</strong></span></div>
+    </div>
+  </div>
+</section>
+<section class="chart-card">
+  <header><h2>Avg. Overtime Hours Leaderboard</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+  <div class="chart-split">
+    <ol class="board">
+      {% for row in ot_board %}
+      <li><b>{{ row.person.full_name|initials }}</b><div><strong>{{ row.person.full_name }}</strong><span>{{ row.person.designation.name }}</span></div><em>Avg. {{ row.average }} hrs<br>{{ row.total }} total hrs</em></li>
+      {% empty %}<li class="quiet">No approved overtime in this range.</li>{% endfor %}
+    </ol>
+    <div>
+      <svg class="line-chart ot" viewBox="0 0 640 140" role="img" aria-label="Average overtime hours"><polyline points="{{ ot_points }}" /></svg>
+      <div class="axis">{% for label in labels %}<span>{{ label }}</span>{% endfor %}</div>
+      <div class="chart-stats"><span>AVG. OT HOURS<strong>{{ ot_stats.avg }}</strong></span><span>LEAST OT HOURS<strong>{{ ot_stats.least }}</strong></span><span>MAX. OT HOURS<strong>{{ ot_stats.max }}</strong></span></div>
+    </div>
+  </div>
+</section>
+
+{% elif tab == "negligence" %}
+<form class="range-form" method="get">
+  <input type="hidden" name="tab" value="negligence">
+  <label>From<input type="date" name="from" value="{{ start }}"></label>
+  <label>To<input type="date" name="to" value="{{ end }}"></label>
+  <button class="btn" type="submit">Apply</button>
+</form>
+<section class="chart-card">
+  <header><h2>Late Arrivals</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+  {% if no_late %}<p class="quiet">No late arrival employees</p>{% endif %}
+  <div class="bars late">{% for bar in late_bars %}<span style="height: {{ bar.height }}px" title="{{ bar.value }}"><i>{{ bar.label }}</i></span>{% endfor %}</div>
+  <div class="chart-stats"><span>AVG. EMPLOYEES LATE<strong>{{ late_stats.avg }} Employees</strong></span><span>MIN. EMPLOYEES LATE ARRIVAL<strong>{{ late_stats.least }} Employees</strong></span><span>MAX. EMPLOYEES LATE ARRIVAL<strong>{{ late_stats.max }} Employees</strong></span></div>
+</section>
+<section class="chart-card">
+  <header><h2>Least Hours Worked</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+  <div class="chart-split">
+    <ol class="board">
+      {% for row in least_hours %}
+      <li><b>{{ row.person.full_name|initials }}</b><div><strong>{{ row.person.full_name }}</strong><span>{{ row.person.designation.name }}</span></div><em>Avg. {{ row.average }} hrs./day<br>{{ row.total }} hrs worked</em></li>
+      {% empty %}<li class="quiet">No work hours in this range.</li>{% endfor %}
+    </ol>
+    <div class="pie-wrap">
+      <h3>Work hours chart</h3>
+      <div class="pie" style="background: {{ band_gradient }}"></div>
+      <ul class="pie-legend">{% for band in band_rows %}<li><i style="background: {{ band.color }}"></i>{{ band.label }}: {{ band.share }}%</li>{% endfor %}</ul>
+    </div>
+  </div>
+</section>
+<section class="chart-card">
+  <header><h2>Frequent Breaks</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+  <p class="quiet">No frequent breaks employees</p>
+  <svg class="line-chart" viewBox="0 0 640 140" role="img" aria-label="Average break hours"><polyline points="{{ break_points }}" /></svg>
+  <div class="axis">{% for label in labels %}<span>{{ label }}</span>{% endfor %}</div>
+  <div class="chart-stats"><span>AVG. BREAKS DURATION<strong>0 hrs.</strong></span><span>LEAST BREAK DURATION<strong>0 hrs.</strong></span><span>MAX. BREAK DURATION<strong>0 hrs.</strong></span></div>
+</section>
+
+{% elif tab == "assignments" %}
+<section class="attend-block">
+  <h2>Time In Assignments</h2>
+  <p class="muted">Edit Shift, Weekly Off and Penalisation Policy of employees</p>
+  <form class="filter-row" method="get">
+    <input type="hidden" name="tab" value="assignments">
+    <label class="grow">Search<input name="q" value="{{ request.GET.q }}" placeholder="Search"></label>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="op" id="assign-op" value="shift">
+    <div class="bulk-row assign-tools">
+      <label>Shift<select name="shift">{% for shift in shifts %}<option value="{{ shift.pk }}">{{ shift.name }}</option>{% endfor %}</select></label>
+      <label>Weekly Off<select name="weekly_off">{% for pattern in weeklies %}<option value="{{ pattern.pk }}">{{ pattern.name }}</option>{% endfor %}</select></label>
+      <label>Penalisation Policy<select name="policy"><option value="">None</option>{% for policy in policies %}<option value="{{ policy.pk }}">{{ policy.name }}</option>{% endfor %}</select></label>
+      <button class="btn" name="op" value="shift">Update Shift</button>
+      <button class="btn" name="op" value="weekly">Update Weekly Off</button>
+      <button class="btn" name="op" value="policy">Update Penalisation Policy</button>
+      <label class="file-btn">Import Shifts &amp; Weekly Offs<input type="file" name="file" accept=".csv,.xlsx" onchange="document.getElementById('assign-op').value='import'; this.form.submit()"></label>
+      <a href="?tab=assignments&amp;download=shifts">Sample file</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Employee</th><th>Employee Number</th><th>Department</th><th>Location</th><th>Shift Type</th><th>Weekly Off</th><th>Penalisation Policy</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td><input type="checkbox" name="employee" value="{{ row.person.pk }}"></td>
+            <td>{{ row.person.full_name }}<small>{{ row.person.designation.name }}</small></td>
+            <td>{{ row.person.employee_code }}</td>
+            <td>{{ row.person.department.name }}</td>
+            <td>{{ row.person.location.name }}</td>
+            <td>{{ row.assignment.shift.name|default:"—" }}</td>
+            <td>{{ row.assignment.weekly_off.name|default:"—" }}</td>
+            <td>{{ row.person.penalization_policy.name|default:"—" }}</td>
+          </tr>
+          {% empty %}<tr><td colspan="8">No employees match this search.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+</section>
+
+{% elif tab == "reports" %}
+<section class="attend-block">
+  <h2>Attendance Report</h2>
+  <form class="range-form" method="get">
+    <input type="hidden" name="tab" value="reports">
+    <label>From<input type="date" name="from" value="{{ start }}"></label>
+    <label>To<input type="date" name="to" value="{{ end }}"></label>
+    <button class="btn" type="submit">Apply</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Employee Number</th><th>Present</th><th>On time</th><th>Late</th><th>WFH / On duty</th><th>Absent</th><th>Hours</th></tr></thead>
+      <tbody>
+        {% for row in report_rows %}
+        <tr>
+          <td>{{ row.person.full_name }}</td>
+          <td>{{ row.person.employee_code }}</td>
+          <td>{{ row.present }}</td>
+          <td>{{ row.on_time }}</td>
+          <td>{{ row.late }}</td>
+          <td>{{ row.wfh }}</td>
+          <td>{{ row.absent }}</td>
+          <td>{{ row.hours }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="8">No direct reports to summarise.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

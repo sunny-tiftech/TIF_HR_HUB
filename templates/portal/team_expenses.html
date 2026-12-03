@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+
+{% if tab == "waiting" %}
+<section class="attend-block">
+  <h2>Pending Advance Request Approvals</h2>
+  <p class="muted">The following are your team's advance requests that are waiting for approval.</p>
+  {% if pending_advances %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="advances">
+    <div class="bulk-row">
+      <button class="btn" name="action" value="approve">Approve</button>
+      <button class="btn btn-ghost" name="action" value="reject">Reject</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Employee</th><th>Employee number</th><th>Amount</th><th>Needed by</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for item in pending_advances %}
+          <tr>
+            <td><input type="checkbox" name="advance" value="{{ item.pk }}"></td>
+            <td>{{ item.employee.full_name }}<small>{{ item.employee.designation.name }}</small></td>
+            <td>{{ item.employee.employee_code }}</td>
+            <td>{{ item.amount }}</td>
+            <td>{{ item.needed_by|date:"d M Y" }}</td>
+            <td>{{ item.reason }}</td>
+            <td>Waiting for approval</td>
+            <td class="row-actions">
+              <button class="icon ok" name="action" value="approve" onclick="this.form.querySelectorAll('input[name=advance]').forEach(box => box.checked = box.value === '{{ item.pk }}')">✓</button>
+              <button class="icon no" name="action" value="reject" onclick="this.form.querySelectorAll('input[name=advance]').forEach(box => box.checked = box.value === '{{ item.pk }}')">✕</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+  {% else %}<p class="cheer">No pending advance requests are there to show.</p>{% endif %}
+</section>
+
+<section class="attend-block">
+  <h2>Pending Expense Claim Approvals</h2>
+  <p class="muted">The following are your team's expense claims that are waiting for approval.</p>
+  <form class="filter-row" method="get">
+    <input type="hidden" name="tab" value="waiting">
+    <label>Cost Center<select name="cost"><option value="">All</option>{% for name in costs %}<option {% if cost == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Business Unit<select name="unit"><option value="">All</option>{% for name in units %}<option {% if unit == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Department<select name="department"><option value="">All</option>{% for name in departments %}<option {% if department == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Location<select name="location"><option value="">All</option>{% for name in locations %}<option {% if location == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="grow">Search<input name="q" value="{{ query }}" placeholder="Search"></label>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="claims">
+    <div class="bulk-row">
+      <button class="btn" name="action" value="approve">Approve</button>
+      <button class="btn btn-ghost" name="action" value="reject">Reject</button>
+      <span>Total {{ pending_claims|length }}</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th></th><th>Claim number</th><th>Claim</th><th>Employee number</th><th>Employee</th><th>Department</th><th>Location</th><th>Expenses</th><th>Approved amount</th><th>Claim status</th><th>Action taken by</th><th>Waiting on</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in pending_claims %}
+          <tr>
+            <td><input type="checkbox" name="claim" value="{{ row.claim.pk }}"></td>
+            <td>#{{ row.claim.pk }}</td>
+            <td>{{ row.claim.title }}<small>On {{ row.claim.submitted_on|date:"d M Y" }}</small></td>
+            <td>{{ row.claim.employee.employee_code }}</td>
+            <td>{{ row.claim.employee.full_name }}<small>{{ row.claim.employee.designation.name }}</small></td>
+            <td>{{ row.claim.employee.department.name }}</td>
+            <td>{{ row.claim.employee.location.name }}</td>
+            <td>{{ row.count }}</td>
+            <td>INR {{ row.approved }} of {{ row.total }}</td>
+            <td>Waiting for approval</td>
+            <td>—</td>
+            <td>{{ row.claim.approver.full_name|default:"—" }}</td>
+            <td class="row-actions">
+              <button class="icon ok" name="action" value="approve" onclick="this.form.querySelectorAll('input[name=claim]').forEach(box => box.checked = box.value === '{{ row.claim.pk }}')">✓</button>
+              <button class="icon no" name="action" value="reject" onclick="this.form.querySelectorAll('input[name=claim]').forEach(box => box.checked = box.value === '{{ row.claim.pk }}')">✕</button>
+            </td>
+          </tr>
+          {% empty %}<tr><td colspan="13"><p class="cheer">No pending expense claims are there to show.</p></td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+</section>
+
+<section class="attend-block">
+  <h2>Pending Advance Settlement Approvals</h2>
+  <p class="muted">The following are your team's advance settlements that are waiting for approval.</p>
+  <p class="cheer">No pending expense claims/advance settlements are there to show.</p>
+</section>
+
+{% elif tab == "approved" %}
+<section class="attend-block">
+  <h2>Pending Advance Payments &amp; Booking Confirmations</h2>
+  <p class="muted">The following are your team's advance requests that have been approved but yet to be paid. You can reject them in case you change your mind.</p>
+  {% if approved_advances %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="advances">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Employee</th><th>Amount</th><th>Outstanding</th><th>Needed by</th><th>Reason</th><th></th></tr></thead>
+        <tbody>
+          {% for item in approved_advances %}
+          <tr>
+            <td><input type="checkbox" name="advance" value="{{ item.pk }}"></td>
+            <td>{{ item.employee.full_name }}</td>
+            <td>{{ item.amount }}</td>
+            <td>{{ item.outstanding }}</td>
+            <td>{{ item.needed_by|date:"d M Y" }}</td>
+            <td>{{ item.reason }}</td>
+            <td><button class="icon no" name="action" value="reject" onclick="this.form.querySelectorAll('input[name=advance]').forEach(box => box.checked = box.value === '{{ item.pk }}')">✕</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+  {% else %}<p class="cheer">No pending advance requests are there to show.</p>{% endif %}
+</section>
+<section class="attend-block">
+  <h2>Expense Claims in Process</h2>
+  <p class="muted">The following are your team's expense claims that are approved but yet to be paid. You can reject them in case you change your mind.</p>
+  {% if process_claims %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="claims">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Claim</th><th>Employee</th><th>Expenses</th><th>Amount</th><th>Submitted</th><th></th></tr></thead>
+        <tbody>
+          {% for row in process_claims %}
+          <tr>
+            <td><input type="checkbox" name="claim" value="{{ row.claim.pk }}"></td>
+            <td>#{{ row.claim.pk }} {{ row.claim.title }}</td>
+            <td>{{ row.claim.employee.full_name }}</td>
+            <td>{{ row.count }}</td>
+            <td>{{ row.total }}</td>
+            <td>{{ row.claim.submitted_on|date:"d M Y" }}</td>
+            <td><button class="icon no" name="action" value="reject" onclick="this.form.querySelectorAll('input[name=claim]').forEach(box => box.checked = box.value === '{{ row.claim.pk }}')">✕</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+  {% else %}<p class="cheer">No pending expense claims/advance settlements are there to show.</p>{% endif %}
+</section>
+<section class="attend-block">
+  <h2>Advance Settlements in Process</h2>
+  <p class="muted">The following are your team's advance settlements that are approved but yet to be paid. You can reject them in case you change your mind.</p>
+  <p class="cheer">No pending expense claims/advance settlements are there to show.</p>
+</section>
+
+{% elif tab == "past" %}
+<section class="attend-block">
+  <h2>Past Expense Claims</h2>
+  <p class="muted">All expense claims of your team that are paid will be shown here.</p>
+  <form class="filter-row" method="get">
+    <input type="hidden" name="tab" value="past">
+    <label>From<input type="date" name="from" value="{{ start }}"></label>
+    <label>To<input type="date" name="to" value="{{ end }}"></label>
+    <label>Cost Center<select name="cost"><option value="">All</option>{% for name in costs %}<option {% if cost == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Business Unit<select name="unit"><option value="">All</option>{% for name in units %}<option {% if unit == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Department<select name="department"><option value="">All</option>{% for name in departments %}<option {% if department == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Location<select name="location"><option value="">All</option>{% for name in locations %}<option {% if location == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="grow">Search<input name="q" value="{{ query }}" placeholder="Search"></label>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  {% if paid_claims %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Claim</th><th>Employee</th><th>Department</th><th>Location</th><th>Amount</th><th>Submitted</th></tr></thead>
+      <tbody>
+        {% for row in paid_claims %}
+        <tr>
+          <td>#{{ row.claim.pk }} {{ row.claim.title }}</td>
+          <td>{{ row.claim.employee.full_name }}</td>
+          <td>{{ row.claim.employee.department.name }}</td>
+          <td>{{ row.claim.employee.location.name }}</td>
+          <td>{{ row.total }}</td>
+          <td>{{ row.claim.submitted_on|date:"d M Y" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="cheer">No claims are there to show within the date range selected.</p>{% endif %}
+</section>
+<section class="attend-block">
+  <h2>Past Advance Settlements</h2>
+  <p class="muted">All advance settlements of your team that are paid will be shown here.</p>
+  {% if settled_advances %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Amount</th><th>Needed by</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for item in settled_advances %}
+        <tr>
+          <td>{{ item.employee.full_name }}</td>
+          <td>{{ item.amount }}</td>
+          <td>{{ item.needed_by|date:"d M Y" }}</td>
+          <td>{{ item.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="cheer">No claims are there to show within the date range selected.</p>{% endif %}
+</section>
+
+{% elif tab == "advances" %}
+<section class="attend-block">
+  <h2>Advance Requests History</h2>
+  <p class="muted">All the advances requests of your team that are paid will be shown here.</p>
+  <form class="filter-row" method="get">
+    <input type="hidden" name="tab" value="advances">
+    <label>From<input type="date" name="from" value="{{ start }}"></label>
+    <label>To<input type="date" name="to" value="{{ end }}"></label>
+    <label>Cost Center<select name="cost"><option value="">All</option>{% for name in costs %}<option {% if cost == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Business Unit<select name="unit"><option value="">All</option>{% for name in units %}<option {% if unit == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Department<select name="department"><option value="">All</option>{% for name in departments %}<option {% if department == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Location<select name="location"><option value="">All</option>{% for name in locations %}<option {% if location == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="grow">Search<input name="q" value="{{ query }}" placeholder="Search"></label>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  {% if advance_history %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Amount</th><th>Outstanding</th><th>Needed by</th><th>Reason</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for item in advance_history %}
+        <tr>
+          <td>{{ item.employee.full_name }}<small>{{ item.employee.employee_code }}</small></td>
+          <td>{{ item.amount }}</td>
+          <td>{{ item.outstanding }}</td>
+          <td>{{ item.needed_by|date:"d M Y" }}</td>
+          <td>{{ item.reason }}</td>
+          <td>{{ item.get_status_display }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="cheer">No advances requests are there to show within the date range selected.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

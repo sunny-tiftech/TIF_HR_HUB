@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<p>{{ project.client.name }} · {{ project.code }} · managed by {{ project.manager.full_name }} · {{ project.get_status_display }}</p>
+<h3 class="serif">Members</h3>
+<ul class="list">{% for member in members %}<li>{{ member.employee.full_name }} · {{ member.role_name }}</li>{% endfor %}</ul>
+{% endblock %}

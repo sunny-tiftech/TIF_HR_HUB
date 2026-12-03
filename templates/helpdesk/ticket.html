@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<p><span class="pill">{{ ticket.get_status_display }}</span> {{ ticket.get_priority_display }} · {{ ticket.category.name }} · SLA {{ ticket.category.sla_hours }}h</p>
+<p>{{ ticket.description }}</p>
+<p class="muted">Raised by {{ ticket.requester.full_name }}{% if ticket.assignee %} · with {{ ticket.assignee.full_name }}{% endif %}</p>
+<ul class="list">{% for comment in comments %}<li><strong>{{ comment.author.full_name }}</strong> {% if comment.is_internal %}(internal){% endif %}<br>{{ comment.body }}</li>{% endfor %}</ul>
+<form method="post" class="form-card">{% csrf_token %}
+  <textarea class="input" name="body" rows="3" placeholder="Reply"></textarea>
+  {% if manage %}
+    <label>Status
+      <select class="input" name="status">
+        <option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+      </select>
+    </label>
+    <label><input type="checkbox" name="internal"> Internal note</label>
+  {% endif %}
+  <button class="btn" type="submit">Update</button>
+</form>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% for card in cards %}
+  <article class="card" style="margin-bottom:10px">
+    <span class="pill">{{ card.kind }}</span>
+    <h3 class="serif" style="margin:8px 0 4px">{{ card.title }}</h3>
+    <p class="muted">{{ card.meta }}</p>
+    {% if card.detail %}<p>{{ card.detail }}</p>{% endif %}
+    {% if card.href %}<a class="btn btn-tiny" href="{{ card.href }}">Open</a>{% endif %}
+    {% if card.post %}
+      <form method="post" action="{{ card.post }}" class="actions">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input class="input" name="note" placeholder="Note to the employee" style="max-width:280px">
+        <button class="btn btn-tiny btn-good" name="action" value="approve" type="submit">Approve</button>
+        <button class="btn btn-tiny btn-bad" name="action" value="reject" type="submit">Reject</button>
+      </form>
+    {% endif %}
+  </article>
+{% empty %}
+  <p class="empty">Nothing is waiting on you in this tab.</p>
+{% endfor %}
+{% endblock %}

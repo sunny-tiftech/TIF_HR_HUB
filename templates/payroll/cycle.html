@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<div class="cycle-page">
+<nav class="stepper">
+  {% for key, label in steps %}
+    <a class="{% if step == key %}on{% endif %}" href="?step={{ key }}">{{ forloop.counter }}. {{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% if step == "leave" %}
+  <nav class="subtabs">
+    <a class="{% if section == 'applied' %}is-active{% endif %}" href="?step=leave&section=applied">Leave applied</a>
+    <a class="{% if section == 'lop' %}is-active{% endif %}" href="?step=leave&section=lop">LOP</a>
+    <a class="{% if section == 'reversal' %}is-active{% endif %}" href="?step=leave&section=reversal">LOP reversal</a>
+  </nav>
+  <p class="muted cycle-note">{{ cycle.pay_group.name }} · {{ cycle.working_days }} working days · {{ cycle.get_status_display }}</p>
+  {% if section == "lop" or section == "reversal" %}
+    <section class="card cycle-block">
+      <h2>{% if section == "lop" %}Loss of pay{% else %}LOP reversal{% endif %}</h2>
+      {% for item in inputs %}
+      <form method="post" action="{% url 'payroll:cycle_action' cycle.pk %}" class="cycle-form">
+        {% csrf_token %}
+        <input type="hidden" name="op" value="input">
+        <input type="hidden" name="input" value="{{ item.pk }}">
+        <input type="hidden" name="step" value="leave">
+        <input type="hidden" name="section" value="{{ section }}">
+        <strong>{{ item.employee.full_name }}</strong>
+        <div class="cycle-fields">
+          <label>LOP days <input class="input" name="lop_days" value="{{ item.lop_days }}"></label>
+          <label>Reversal days <input class="input" name="lop_reversal_days" value="{{ item.lop_reversal_days }}"></label>
+          <label>Comment <input class="input" name="comment" value="{{ item.comment }}"></label>
+          {% if can_run %}<button class="btn" type="submit">Save</button>{% endif %}
+        </div>
+      </form>
+      {% empty %}<p class="cycle-empty">No employees in this month.</p>{% endfor %}
+    </section>
+  {% else %}
+    <section class="card cycle-block">
+      <h2>Leave applied</h2>
+      {% for leave in leaves %}
+      <div class="cycle-row">
+        <div>
+          <strong>{{ leave.employee.full_name }}</strong>
+          <p>{{ leave.leave_type.name }} · {{ leave.days }} days</p>
+        </div>
+        <span class="pill">{{ leave.get_status_display }}</span>
+      </div>
+      {% empty %}<p class="cycle-empty">No leave touches this month.</p>{% endfor %}
+    </section>
+  {% endif %}
+
+{% elif step == "movements" %}
+  <section class="card cycle-block">
+    <h2>New joinees</h2>
+    {% for person in joinees %}
+    <div class="cycle-row"><strong>{{ person.full_name }}</strong><span>Joined {{ person.date_of_joining|pretty_date }}</span></div>
+    {% empty %}<p class="cycle-empty">No one joined this month.</p>{% endfor %}
+  </section>
+  <section class="card cycle-block">
+    <h2>Exits</h2>
+    {% for item in exits %}
+    <div class="cycle-row">
+      <div><strong>{{ item.employee.full_name }}</strong><p>Last day {{ item.requested_last_day|pretty_date }}</p></div>
+      <span class="pill">{{ item.get_status_display }}</span>
+    </div>
+    {% empty %}<p class="cycle-empty">No exits this month.</p>{% endfor %}
+  </section>
+  <section class="card cycle-block">
+    <h2>Full and final</h2>
+    {% for item in settlements %}
+    <div class="cycle-row">
+      <div><strong>{{ item.employee.full_name }}</strong><p>Net {{ item.net|rupee }}</p></div>
+      <span class="pill">{{ item.get_status_display }}</span>
+    </div>
+    {% empty %}<p class="cycle-empty">No full and final settlement is linked to this month.</p>{% endfor %}
+  </section>
+  <section class="card cycle-block">
+    <h2>Pay action</h2>
+    {% for item in inputs %}
+    <form method="post" action="{% url 'payroll:cycle_action' cycle.pk %}" class="cycle-form">
+      {% csrf_token %}
+      <input type="hidden" name="op" value="input"><input type="hidden" name="input" value="{{ item.pk }}"><input type="hidden" name="step" value="movements">
+      <strong>{{ item.employee.full_name }}</strong>
+      <div class="cycle-fields">
+        <select class="input" name="pay_action">
+          <option value="process" {% if item.pay_action == "process" %}selected{% endif %}>Process as salary</option>
+          <option value="hold_processing" {% if item.pay_action == "hold_processing" %}selected{% endif %}>Hold salary processing</option>
+          <option value="void" {% if item.pay_action == "void" %}selected{% endif %}>Void salary</option>
+          <option value="hold_payout" {% if item.pay_action == "hold_payout" %}selected{% endif %}>Hold salary payout</option>
+          <option value="already_paid" {% if item.pay_action == "already_paid" %}selected{% endif %}>Already paid outside</option>
+        </select>
+        {% if can_run %}<button class="btn" type="submit">Save</button>{% endif %}
+      </div>
+    </form>
+    {% endfor %}
+  </section>
+
+{% elif step == "bonuses" %}
+  <section class="card cycle-block">
+    <h2>Bonuses</h2>
+    {% for bonus in bonuses %}
+    <form method="post" action="{% url 'payroll:cycle_action' cycle.pk %}" class="cycle-form">
+      {% csrf_token %}
+      <input type="hidden" name="op" value="bonus"><input type="hidden" name="bonus" value="{{ bonus.pk }}"><input type="hidden" name="step" value="bonuses">
+      <div>
+        <strong>{{ bonus.employee.full_name }}</strong>
+        <p>{{ bonus.bonus_type }} · {{ bonus.amount|rupee }}</p>
+      </div>
+      <div class="cycle-fields">
+        <select class="input" name="status">
+          <option value="pay" {% if bonus.status == "pay" %}selected{% endif %}>Pay</option>
+          <option value="hold" {% if bonus.status == "hold" %}selected{% endif %}>On hold</option>
+          <option value="void" {% if bonus.status == "void" %}selected{% endif %}>Void</option>
+          <option value="paid_outside" {% if bonus.status == "paid_outside" %}selected{% endif %}>Paid outside</option>
+          <option value="due" {% if bonus.status == "due" %}selected{% endif %}>Due</option>
+        </select>
+        {% if can_run %}<button class="btn" type="submit">Save</button>{% endif %}
+      </div>
+    </form>
+    {% empty %}<p class="cycle-empty">No bonuses due.</p>{% endfor %}
+  </section>
+  <section class="card cycle-block">
+    <h2>Revisions</h2>
+    {% for revision in revisions %}
+    <form method="post" action="{% url 'payroll:cycle_action' cycle.pk %}" class="cycle-form">
+      {% csrf_token %}
+      <input type="hidden" name="op" value="revision"><input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="step" value="bonuses">
+      <div>
+        <strong>{{ revision.employee.full_name }}</strong>
+        <p>{{ revision.old_ctc|rupee }} → {{ revision.new_ctc|rupee }} ({{ revision.change_percent|floatformat:1 }}%) · {{ revision.get_status_display }}</p>
+      </div>
+      <div class="cycle-fields">
+        <select class="input" name="status">
+          <option value="released" {% if revision.status == "released" %}selected{% endif %}>Release</option>
+          <option value="held" {% if revision.status == "held" %}selected{% endif %}>Hold</option>
+        </select>
+        {% if can_run %}<button class="btn" type="submit">Save</button>{% endif %}
+      </div>
+    </form>
+    {% empty %}<p class="cycle-empty">No salary revisions in this month.</p>{% endfor %}
+  </section>
+  <section class="card cycle-block">
+    <h2>Overtime</h2>
+    {% for item in overtime %}
+    <div class="cycle-row">
+      <strong>{{ item.employee.full_name }}</strong>
+      <span>{{ item.minutes }} min · {{ item.amount|rupee }}</span>
+    </div>
+    {% empty %}<p class="cycle-empty">No approved overtime.</p>{% endfor %}
+  </section>
+
+{% elif step == "reimbursements" %}
+  <section class="card cycle-block">
+    <h2>Reimbursements</h2>
+    {% for claim in claims %}
+    <form method="post" action="{% url 'payroll:cycle_action' cycle.pk %}" class="cycle-form">
+      {% csrf_token %}
+      <input type="hidden" name="op" value="claim"><input type="hidden" name="claim" value="{{ claim.pk }}"><input type="hidden" name="step" value="reimbursements">
+      <div>
+        <strong>{{ claim.employee.full_name }}</strong>
+        <p>{{ claim.title }} · {{ claim.total_amount|rupee }} · {{ claim.get_status_display }}{% if claim.pay_cycle_id == cycle.id %} · Queued in this month{% endif %}</p>
+      </div>
+      {% if can_run and claim.status == "approved" and claim.pay_cycle_id != cycle.id %}
+        <button class="btn" type="submit">Queue in this month</button>
+      {% elif claim.pay_cycle_id == cycle.id %}
+        <span class="pill pill-good">Queued</span>
+      {% else %}
+        <span class="pill">{{ claim.get_status_display }}</span>
+      {% endif %}
+    </form>
+    {% empty %}<p class="cycle-empty">No claims.</p>{% endfor %}
+  </section>
+  <section class="card cycle-block">
+    <h2>Adhoc payments</h2>
+    {% for item in adhoc %}
+    <div class="cycle-row">
+      <div>
+        <strong>{{ item.employee.full_name }}</strong>
+        <p>{{ item.name }}</p>
+      </div>
+      <span>{{ item.amount|rupee }} · {{ item.get_kind_display }}</span>
+    </div>
+    {% empty %}<p class="cycle-empty">No adhoc payments.</p>{% endfor %}
+  </section>
+
+{% elif step == "holds" %}
+  <section class="card cycle-block">
+    <h2>Holds</h2>
+    {% for item in inputs %}
+      {% if item.pay_action != "process" or item.employee.employment_status == "notice" %}
+      <div class="cycle-row">
+        <div>
+          <strong>{{ item.employee.full_name }}</strong>
+          <p>{{ item.employee.get_employment_status_display }}</p>
+        </div>
+        <span class="pill">{{ item.get_pay_action_display }}</span>
+      </div>
+      {% endif %}
+    {% empty %}<p class="cycle-empty">No holds in this month.</p>{% endfor %}
+  </section>
+
+{% else %}
+  <section class="card cycle-block">
+    <h2>Review</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Employee</th><th>Action</th><th>LOP</th><th>Comment</th></tr></thead>
+        <tbody>
+          {% for item in preview %}
+          <tr>
+            <td>{{ item.employee.full_name }}</td>
+            <td>{{ item.get_pay_action_display }}</td>
+            <td>{{ item.lop_days }}</td>
+            <td>{{ item.comment|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% if can_run and cycle.status != "finalized" %}
+  <form method="post" action="{% url 'payroll:cycle_action' cycle.pk %}" class="cycle-finalize">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="finalize">
+    <button class="btn" type="submit" data-confirm="Finalize {{ cycle.label }} and publish payslips?">Finalize payroll</button>
+  </form>
+  {% endif %}
+{% endif %}
+</div>
+{% endblock %}

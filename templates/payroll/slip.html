@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static hrms %}
+{% block content %}
+<div class="no-print table-actions">
+  <a class="btn btn-ghost" href="{{ back }}">Back</a>
+  <button class="btn" type="button" onclick="window.print()">Print</button>
+</div>
+<article class="payslip-doc">
+  <header>
+    <div>
+      {% if edition == "mock" %}<p class="payslip-mock">Mock salary slip</p>{% endif %}
+      <h1>PAYSLIP {{ month_name }} {{ year }}</h1>
+      <p class="payslip-address">
+        {% if company %}
+          {{ company.legal_name|upper }}<br>
+          {{ company.address_line1|upper }}{% if company.address_line2 %}<br>{{ company.address_line2|upper }}{% endif %}<br>
+          {{ company.city|upper }} {{ company.state|upper }} {{ company.postal_code }}
+        {% else %}
+          TIF TECHNOLOGIES PRIVATE LIMITED
+        {% endif %}
+      </p>
+    </div>
+    <img src="{% static 'brand/payslip-logo.png' %}" alt="TIF Technologies">
+  </header>
+  <h2 class="payslip-person">{{ person.full_name|upper }}</h2>
+  <div class="payslip-meta">
+    <div><span>Employee Number</span><strong>{{ person.employee_code }}</strong></div>
+    <div><span>Date Joined</span><strong>{{ person.date_of_joining|date:"d M Y" }}</strong></div>
+    <div><span>Department</span><strong>{{ person.department.name }}</strong></div>
+    <div><span>Sub Department</span><strong>N/A</strong></div>
+    <div><span>Designation</span><strong>{{ person.designation.name }}</strong></div>
+    <div><span>Payment Mode</span><strong>Bank Transfer</strong></div>
+    <div><span>Bank</span><strong>{% if bank %}{{ bank.bank_name }}{% else %}N/A{% endif %}</strong></div>
+    <div><span>Bank IFSC</span><strong>{% if bank %}{{ bank.ifsc }}{% else %}N/A{% endif %}</strong></div>
+    <div><span>Bank Account</span><strong>{% if bank %}{{ bank.account_number }}{% else %}N/A{% endif %}</strong></div>
+    <div><span>PAN Number</span><strong>{% if personal and personal.pan_number %}{{ personal.pan_number }}{% else %}N/A{% endif %}</strong></div>
+    <div><span>UAN</span><strong>N/A</strong></div>
+  </div>
+  <h2 class="payslip-section">SALARY DETAILS</h2>
+  <div class="payslip-days">
+    <div><span>Actual Payable Days</span><strong>{{ slip.actual }}</strong></div>
+    <div><span>Total Working Days</span><strong>{{ slip.working }}</strong></div>
+    <div><span>Loss Of Pay Days</span><strong>{{ slip.lop }}</strong></div>
+    <div><span>Days Payable</span><strong>{{ slip.payable }}</strong></div>
+  </div>
+  <div class="payslip-cols">
+    <section>
+      <h3>EARNINGS</h3>
+      {% for line in slip.earnings %}
+      <p><span>{{ line.name }}</span><strong>{{ line.amount }}</strong></p>
+      {% endfor %}
+      <p class="payslip-total"><span>Total Earnings (A)</span><strong>{{ slip.total }}</strong></p>
+    </section>
+    <section>
+      <h3>TAXES &amp; DEDUCTIONS</h3>
+      <p><span>Total Income Tax</span><strong>{{ slip.tax }}</strong></p>
+      <p class="payslip-total"><span>Total Deductions (C)</span><strong>{{ slip.tax }}</strong></p>
+      <h3>REIMBURSEMENTS</h3>
+      <p><span>Miscellaneous Expenses</span><strong>00</strong></p>
+      <p class="payslip-total"><span>Total Reimbursements (F)</span><strong>00</strong></p>
+    </section>
+  </div>
+  <div class="payslip-net">
+    <p><span>Net Salary Payable ( A – C + F )</span><strong>{{ slip.net }}</strong></p>
+    <p><span>Net Salary in words</span><strong>{{ slip.words }}</strong></p>
+  </div>
+  <p class="payslip-note">**Note : All amounts displayed in this payslip are in <strong>INR</strong></p>
+  <p class="payslip-sign">*This is computer generated statement, does not require signature.</p>
+</article>
+{% endblock %}

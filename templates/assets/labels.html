@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<div class="label-screen">
+  <div class="table-actions no-print">
+    <button class="btn" type="button" onclick="window.print()">Print QR labels</button>
+    <a class="btn btn-ghost" href="{{ back }}">Back to assets</a>
+  </div>
+  <p class="muted no-print">Each label is a small sticker. The code inside the QR is the asset ID. Print it and paste it on the asset.</p>
+  {% if assets %}
+  <div class="qr-sheet">
+    {% for asset in assets %}
+    <article>
+      {{ asset.qr_svg }}
+      <strong>{{ asset.tag }}</strong>
+      <span>{{ asset.name }}</span>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <section class="perf-empty"><strong>No assets to print</strong><p>Add an asset and its QR label will be ready here.</p></section>
+  {% endif %}
+</div>
+{% endblock %}

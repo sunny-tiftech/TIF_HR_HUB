@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% if company %}
+<form class="form-card" method="post">{% csrf_token %}
+  {% for field in "name,legal_name,cin,pan,tan,gstin,email,phone,address_line1,city,state,postal_code"|make_list %}{% endfor %}
+  <label>Name <input class="input" name="name" value="{{ company.name }}"></label>
+  <label>Legal name <input class="input" name="legal_name" value="{{ company.legal_name }}"></label>
+  <label>CIN <input class="input" name="cin" value="{{ company.cin }}"></label>
+  <label>PAN <input class="input" name="pan" value="{{ company.pan }}"></label>
+  <label>TAN <input class="input" name="tan" value="{{ company.tan }}"></label>
+  <label>GSTIN <input class="input" name="gstin" value="{{ company.gstin }}"></label>
+  <label>Email <input class="input" name="email" value="{{ company.email }}"></label>
+  <label>Phone <input class="input" name="phone" value="{{ company.phone }}"></label>
+  <label>Address <input class="input" name="address_line1" value="{{ company.address_line1 }}"></label>
+  <label>City <input class="input" name="city" value="{{ company.city }}"></label>
+  <label>State <input class="input" name="state" value="{{ company.state }}"></label>
+  <label>PIN <input class="input" name="postal_code" value="{{ company.postal_code }}"></label>
+  <button class="btn" type="submit">Save organization</button>
+</form>
+{% endif %}
+{% endblock %}

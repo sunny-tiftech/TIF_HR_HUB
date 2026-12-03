@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+<div class="page-head"><h1>Organization Tree</h1></div>
+<div class="org-toolbar">
+  <form class="dir-filters" method="get">
+    {% if grouped %}<input type="hidden" name="group" value="department">{% endif %}
+    {% if mine %}<input type="hidden" name="group" value="mine">{% endif %}
+    <input class="input grow" name="q" value="{{ query }}" placeholder="Search employee">
+  </form>
+  <div class="org-goto">
+    <span>Go to</span>
+    {% if me %}<a class="{% if mine %}is-on{% endif %}" href="?group=mine{% if query %}&amp;q={{ query|urlencode }}{% endif %}">My Department</a>{% endif %}
+    <a class="{% if not grouped and not mine %}is-on{% endif %}" href="{% url 'people:org_chart' %}{% if query %}?q={{ query|urlencode }}{% endif %}">Top of the Org</a>
+    {% if me %}<button type="button" data-goto="me" data-code="{{ me.employee_code }}">Me</button>{% endif %}
+    <a class="org-group{% if grouped %} is-on{% endif %}" href="{% if grouped %}{% url 'people:org_chart' %}{% if query %}?q={{ query|urlencode }}{% endif %}{% else %}?group=department{% if query %}&amp;q={{ query|urlencode }}{% endif %}{% endif %}">Group by department</a>
+  </div>
+  <div class="org-zoom">
+    <button type="button" id="org-in" aria-label="Zoom in">+</button>
+    <button type="button" id="org-out" aria-label="Zoom out">−</button>
+  </div>
+</div>
+<div class="org-stage" id="org-stage">
+  {% if grouped or mine %}
+    <div class="org-groups" id="org-canvas">
+      {% for group in groups %}
+      <section id="dept-{{ group.department.pk }}">
+        <h2>{{ group.department.name }}</h2>
+        <div class="dir-grid">
+          {% for person in group.people %}
+          <a class="dir-card{% if person.full_name|contains_text:query or person.employee_code|contains_text:query %} is-hit{% endif %}" id="emp-{{ person.employee_code }}" data-dept="{{ person.department_id }}" data-code="{{ person.employee_code }}" href="{% url 'people:employee' person.employee_code %}">
+            <b class="dir-avatar" style="background: {{ person.pk|avatar_color }}">{{ person.full_name|initials }}</b>
+            <span>
+              <strong>{{ person.full_name }}</strong>
+              <em>{{ person.designation.name }}</em>
+              <small>{{ person.location.city }}</small>
+              <small class="org-dept-name">{{ person.department.name|upper }}</small>
+            </span>
+          </a>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+  {% else %}
+    <ul class="org-tree" id="org-canvas">
+      {% for node in roots %}{% include "includes/org_node.html" %}{% endfor %}
+    </ul>
+  {% endif %}
+</div>
+<script>
+  const stage = document.getElementById("org-stage");
+  const canvas = document.getElementById("org-canvas");
+  let zoom = 1;
+  const applyZoom = () => { canvas.style.transform = `scale(${zoom})`; };
+  document.getElementById("org-in")?.addEventListener("click", () => { zoom = Math.min(1.6, zoom + 0.1); applyZoom(); });
+  document.getElementById("org-out")?.addEventListener("click", () => { zoom = Math.max(0.5, zoom - 0.1); applyZoom(); });
+  const focus = (node) => node?.scrollIntoView({ inline: "center", block: "center", behavior: "smooth" });
+  document.querySelectorAll("[data-goto]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("[data-goto]").forEach((item) => item.classList.remove("is-on"));
+      button.classList.add("is-on");
+      if (button.dataset.goto === "me") focus(document.querySelector(`.org-card[data-code="${button.dataset.code}"], .dir-card[data-code="${button.dataset.code}"]`));
+    });
+  });
+  document.querySelector(".is-hit")?.scrollIntoView({ inline: "center", block: "center" });
+</script>
+{% endblock %}

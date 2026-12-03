@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+
+{% if tab == "week" %}
+<section class="attend-block">
+  <h2>This week</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Week</th><th>Status</th><th>Hours</th></tr></thead>
+      <tbody>
+        {% for item in week_rows %}
+        <tr>
+          <td>{{ item.employee.full_name }}<small>{{ item.employee.employee_code }}</small></td>
+          <td>{{ item.week_start|pretty_date }}</td>
+          <td>{{ item.get_status_display }}</td>
+          <td>{{ item.total_hours }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="4">No timesheets for this week.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="attend-block">
+  <h2>Time entries</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Date</th><th>Project</th><th>Client</th><th>Hours</th><th>Note</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for item in week_rows %}
+          {% for entry in item.entries.all %}
+          <tr>
+            <td>{{ item.employee.full_name }}</td>
+            <td>{{ entry.work_date|pretty_date }}</td>
+            <td>{{ entry.project.name }}</td>
+            <td>{{ entry.project.client.name }}</td>
+            <td>{{ entry.hours }}</td>
+            <td>{{ entry.note|default:"—" }}</td>
+            <td>{{ item.get_status_display }}</td>
+          </tr>
+          {% endfor %}
+        {% empty %}<tr><td colspan="7">No time entries this week.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% elif tab == "history" %}
+<section class="attend-block">
+  <h2>Earlier weeks</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Week starting</th><th>Status</th><th>Hours</th><th>Entries</th></tr></thead>
+      <tbody>
+        {% for item in history %}
+        <tr>
+          <td>{{ item.employee.full_name }}<small>{{ item.employee.employee_code }}</small></td>
+          <td>{{ item.week_start|pretty_date }}</td>
+          <td>{{ item.get_status_display }}</td>
+          <td>{{ item.total_hours }}</td>
+          <td>{{ item.entries.all|length }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="5">No earlier weeks.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="attend-block">
+  <h2>Time entries</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Week</th><th>Date</th><th>Project</th><th>Client</th><th>Hours</th><th>Note</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for item in history %}
+          {% for entry in item.entries.all %}
+          <tr>
+            <td>{{ item.employee.full_name }}</td>
+            <td>{{ item.week_start|pretty_date }}</td>
+            <td>{{ entry.work_date|pretty_date }}</td>
+            <td>{{ entry.project.name }}</td>
+            <td>{{ entry.project.client.name }}</td>
+            <td>{{ entry.hours }}</td>
+            <td>{{ entry.note|default:"—" }}</td>
+            <td>{{ item.get_status_display }}</td>
+          </tr>
+          {% endfor %}
+        {% empty %}<tr><td colspan="8">No earlier time entries.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% elif tab == "approvals" and can_approve %}
+<section class="attend-block">
+  <h2>Approvals</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Week</th><th>Hours</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in approvals %}
+        <tr>
+          <td>{{ item.employee.full_name }}<small>{{ item.employee.employee_code }}</small></td>
+          <td>{{ item.week_start|pretty_date }}</td>
+          <td>{{ item.total_hours }}</td>
+          <td>{{ item.get_status_display }}</td>
+          <td>
+            <form method="post" class="decide">
+              {% csrf_token %}
+              <input type="hidden" name="op" value="decide">
+              <input type="hidden" name="pk" value="{{ item.pk }}">
+              <button class="icon ok" name="action" value="approve" title="Approve">✓</button>
+              <button class="icon no" name="action" value="reject" title="Reject">✕</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="5">No timesheets are waiting for approval.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if approvals %}
+<section class="attend-block">
+  <h2>Submitted entries</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Date</th><th>Project</th><th>Hours</th><th>Note</th></tr></thead>
+      <tbody>
+        {% for item in approvals %}
+          {% for entry in item.entries.all %}
+          <tr>
+            <td>{{ item.employee.full_name }}</td>
+            <td>{{ entry.work_date|pretty_date }}</td>
+            <td>{{ entry.project.name }}</td>
+            <td>{{ entry.hours }}</td>
+            <td>{{ entry.note|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Organization documents</h1>
+    <p class="lede">Admins upload these documents. Every employee can view them.</p>
+  </div>
+  {% if can_upload %}
+  <input class="hide" type="checkbox" id="open-upload">
+  <label class="btn btn-ghost" for="open-upload">Upload</label>
+  {% endif %}
+</div>
+{% if can_upload %}
+<form class="doc-upload" method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <label>Folder <input class="input" name="category" value="Policies"></label>
+  <label>Title <input class="input" name="title" required></label>
+  <label>Description <input class="input" name="description"></label>
+  <label>Expiration <input class="input" type="date" name="expires_on"></label>
+  <label>File <input class="input" type="file" name="file"></label>
+  <button class="btn" type="submit">Save document</button>
+</form>
+{% endif %}
+<form class="doc-search" method="get">
+  <input class="input" name="q" value="{{ query }}" placeholder="Search">
+</form>
+{% if documents %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Document title</th><th>Description</th><th>Expiration date</th><th>Size</th><th>Last updated</th></tr>
+    </thead>
+    <tbody>
+      {% for doc in documents %}
+      <tr>
+        <td><a href="{% url 'people:document_file' doc.pk %}">{{ doc.title }}</a></td>
+        <td>{{ doc.description|default:"—" }}</td>
+        <td>{% if doc.expires_on %}{{ doc.expires_on|pretty_date }}{% else %}No{% endif %}</td>
+        <td>{{ doc.size_label }}</td>
+        <td>{{ doc.published_on|pretty_date }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="profile-empty">No documents match this search.</p>
+{% endif %}
+{% endblock %}

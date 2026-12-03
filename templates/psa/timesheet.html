@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs">Projects / Timesheets</div><h1>Timesheets</h1><p class="lede">Log hours against a project, then submit the week.</p></div></div>
+{% if sheet %}
+  <p>Week of {{ sheet.week_start|pretty_date }} · {{ sheet.get_status_display }} · {{ sheet.total_hours }} h</p>
+  <ul class="list">{% for entry in sheet.entries.all %}<li>{{ entry.work_date|pretty_date }} · {{ entry.project.name }} · {{ entry.hours }} h · {{ entry.note }}</li>{% empty %}<li>No entries this week.</li>{% endfor %}</ul>
+  {% if sheet.status == "draft" or sheet.status == "rejected" %}
+    <form class="form-card" method="post">{% csrf_token %}
+      <input type="hidden" name="op" value="add">
+      <label>Project <select class="input" name="project">{% for project in projects %}<option value="{{ project.pk }}">{{ project.name }}</option>{% endfor %}</select></label>
+      <label>Date <input class="input" type="date" name="work_date" required></label>
+      <label>Hours <input class="input" type="number" step="0.25" name="hours" required></label>
+      <label>Note <input class="input" name="note"></label>
+      <button class="btn" type="submit">Add time</button>
+    </form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="op" value="submit"><button class="btn btn-ghost" type="submit">Submit week</button></form>
+  {% endif %}
+{% endif %}
+<h3 class="serif">Earlier weeks</h3>
+<ul class="list">{% for item in history %}<li>{{ item.week_start|pretty_date }} · {{ item.total_hours }} h · {{ item.get_status_display }}</li>{% endfor %}</ul>
+{% endblock %}

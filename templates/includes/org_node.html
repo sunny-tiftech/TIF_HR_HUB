@@ -1,0 +1,21 @@
+{% load hrms %}
+<li class="org-branch">
+  <article class="org-card{% if node.hit %} is-hit{% endif %}" id="emp-{{ node.employee.employee_code }}" data-dept="{{ node.employee.department_id }}" data-code="{{ node.employee.employee_code }}">
+    <a href="{% url 'people:employee' node.employee.employee_code %}">
+      <b class="dir-avatar" style="background: {{ node.employee.pk|avatar_color }}">{{ node.employee.full_name|initials }}</b>
+      <span>
+        <strong>{{ node.employee.full_name }}</strong>
+        <em>{{ node.employee.designation.name }}</em>
+        <small>{{ node.employee.location.city }}</small>
+        <small class="org-dept-name">{{ node.employee.department.name|upper }}</small>
+      </span>
+    </a>
+  </article>
+  {% if node.children %}
+    <input class="hide" type="checkbox" id="fold-{{ node.employee.pk }}">
+    <label class="org-count" for="fold-{{ node.employee.pk }}" data-count="{{ node.children|length }}">{{ node.children|length }}</label>
+    <ul>
+      {% for node in node.children %}{% include "includes/org_node.html" %}{% endfor %}
+    </ul>
+  {% endif %}
+</li>

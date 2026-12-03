@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% if setting %}
+<form class="form-card" method="post">{% csrf_token %}
+  <label><input type="checkbox" name="web_clock_enabled" {% if setting.web_clock_enabled %}checked{% endif %}> Web clock-in</label>
+  <label><input type="checkbox" name="remote_clock_enabled" {% if setting.remote_clock_enabled %}checked{% endif %}> Remote clock-in</label>
+  <label><input type="checkbox" name="require_remote_note" {% if setting.require_remote_note %}checked{% endif %}> Require a note for remote punches</label>
+  <label><input type="checkbox" name="allow_partial_day" {% if setting.allow_partial_day %}checked{% endif %}> Allow partial-day requests</label>
+  <button class="btn" type="submit">Save</button>
+</form>
+{% endif %}
+{% endblock %}

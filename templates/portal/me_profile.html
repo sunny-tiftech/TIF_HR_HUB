@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% if not employee %}<p>No employee profile is linked to this login.</p>{% elif current == "about" %}
+  <form class="form-card" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn" type="submit">Save</button></form>
+  <p class="muted">Work email {{ employee.work_email }} · code {{ employee.employee_code }}</p>
+  <form class="form-card" method="post">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="change">
+    <h2>Request a profile change</h2>
+    <p class="muted">Your manager approves this before it updates your profile.</p>
+    <label>Field
+      <select class="input" name="field">
+        <option value="phone">Mobile number</option>
+        <option value="personal_email">Personal email</option>
+        <option value="gender">Gender</option>
+        <option value="blood_group">Blood group</option>
+        <option value="marital_status">Marital status</option>
+        <option value="father_name">Father's name</option>
+      </select>
+    </label>
+    <label>New value <input class="input" name="new_value" required placeholder="For gender: female, male. For marital status: single, married"></label>
+    <button class="btn" type="submit">Send for approval</button>
+  </form>
+{% elif current == "job" %}
+  <ul class="list">
+    <li>Title · {{ employee.designation.name }}</li>
+    <li>Department · {{ employee.department.name }}</li>
+    <li>Location · {{ employee.location.name }}</li>
+    <li>Manager · {{ employee.manager.full_name|default:"—" }}</li>
+    <li>Joined · {{ employee.date_of_joining|pretty_date }}</li>
+    <li>Status · {{ employee.get_employment_status_display }}</li>
+  </ul>
+{% elif current == "personal" %}
+  <form class="form-card" method="post">{% csrf_token %}
+    <label>Address line <input class="input" name="line1" required></label>
+    <label>Line 2 <input class="input" name="line2"></label>
+    <label>City <input class="input" name="city" required></label>
+    <label>State <input class="input" name="state" required></label>
+    <label>PIN <input class="input" name="postal_code" required></label>
+    <button class="btn" type="submit">Save address</button>
+  </form>
+  <ul class="list">{% for address in addresses %}<li>{{ address.get_kind_display }} · {{ address.line1 }}, {{ address.city }} {{ address.postal_code }}</li>{% endfor %}</ul>
+{% elif current == "bank" %}
+  <form class="form-card" method="post">{% csrf_token %}
+    <label>Bank <input class="input" name="bank_name" required></label>
+    <label>Account <input class="input" name="account_number" required></label>
+    <label>IFSC <input class="input" name="ifsc" required></label>
+    <button class="btn" type="submit">Add account</button>
+  </form>
+  <ul class="list">{% for bank in banks %}<li>{{ bank.bank_name }} · {{ bank.account_number }} · {{ bank.ifsc }}</li>{% endfor %}</ul>
+{% else %}
+  <form class="form-card" method="post">{% csrf_token %}
+    <label>Name <input class="input" name="name" required></label>
+    <label>Relation <input class="input" name="relation" required></label>
+    <label>Phone <input class="input" name="phone" required></label>
+    <button class="btn" type="submit">Add contact</button>
+  </form>
+  <ul class="list">{% for contact in contacts %}<li>{{ contact.name }} · {{ contact.relation }} · {{ contact.phone }}</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

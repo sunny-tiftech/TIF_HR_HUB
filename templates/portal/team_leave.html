@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+
+{% if tab == "overview" %}
+<form class="range-form" method="get">
+  <input type="hidden" name="tab" value="overview">
+  <label>From<input type="date" name="from" value="{{ start }}"></label>
+  <label>To<input type="date" name="to" value="{{ end }}"></label>
+  <button class="btn" type="submit">Apply</button>
+</form>
+<section class="chart-card">
+  <header><h2>Leave Consumption Trend</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+  <div class="leave-totals">
+    {% for total in totals %}
+    <span>TOTAL {{ total.name|upper }}<strong>{{ total.days }} Leave</strong></span>
+    {% endfor %}
+  </div>
+  <svg class="line-chart" viewBox="0 0 640 140" role="img" aria-label="Leave consumed">
+    {% for line in series %}<polyline points="{{ line.points }}" style="stroke: {{ line.color }}" />{% endfor %}
+  </svg>
+  <div class="axis">{% for label in labels %}<span>{{ label }}</span>{% endfor %}</div>
+  <ul class="pie-legend">{% for line in series %}<li><i style="background: {{ line.color }}"></i>{{ line.name }}</li>{% endfor %}</ul>
+</section>
+<div class="leave-cards">
+  <section class="chart-card">
+    <header><h2>Unplanned Leave</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+    {% if unplanned %}
+    <ol class="board">
+      {% for item in unplanned %}
+      <li><b>{{ item.employee.full_name|initials }}</b><div><strong>{{ item.employee.full_name }}</strong><span>{{ item.leave_type.name }} · {{ item.days }} day{{ item.days|pluralize }}</span></div></li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="quiet">No employees have taken un-planned leave in the selected duration</p>{% endif %}
+  </section>
+  <section class="chart-card">
+    <header><h2>No Leave Taken</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+    <ol class="board">
+      {% for row in quiet %}
+      <li><b>{{ row.person.full_name|initials }}</b><div><strong>{{ row.person.full_name }}</strong><span>{{ row.person.designation.name }}</span></div><em>{{ row.ago }}<br>Last Leave Taken</em></li>
+      {% empty %}<li class="quiet">Everyone in the team has taken leave in this range.</li>{% endfor %}
+    </ol>
+  </section>
+  <section class="chart-card">
+    <header><h2>Most Leave Taken</h2><span>{{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}</span></header>
+    {% if most %}
+    <ol class="board">
+      {% for row in most %}
+      <li><b>{{ row.person.full_name|initials }}</b><div><strong>{{ row.person.full_name }}</strong><span>{{ row.person.designation.name }}</span></div><em>{{ row.days }} day{{ row.days|pluralize }}</em></li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="quiet">No employees have taken leave in the selected duration</p>{% endif %}
+  </section>
+</div>
+<section class="attend-block">
+  <header class="chart-card header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+    <h2>Leave Balance (Available/Total)</h2>
+  </header>
+  <form class="filter-row" method="get">
+    <input type="hidden" name="tab" value="overview">
+    <input type="hidden" name="from" value="{{ start }}">
+    <input type="hidden" name="to" value="{{ end }}">
+    <label class="grow">Search<input name="q" value="{{ query }}" placeholder="Search"></label>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Employee details</th><th>Department</th><th>Location</th><th>Total available</th>
+          {% for leave_type in leave_types %}<th>{{ leave_type.name }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in balance_rows %}
+        <tr>
+          <td>{{ row.person.full_name }}<small>{{ row.person.designation.name }}</small></td>
+          <td>{{ row.person.department.name }}</td>
+          <td>{{ row.person.location.name }}</td>
+          <td>{{ row.available }} days</td>
+          {% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}
+        </tr>
+        {% empty %}<tr><td colspan="8">No direct reports match this search.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% elif tab == "approvals" %}
+<section class="attend-block">
+  <h2>Pending Leave Approvals</h2>
+  {% if pending %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th>Days</th><th>Note</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in pending %}
+        <tr>
+          <td>{{ item.employee.full_name }}<small>{{ item.employee.employee_code }}</small></td>
+          <td>{{ item.leave_type.name }}</td>
+          <td>{{ item.start_date|date:"d M Y" }} – {{ item.end_date|date:"d M Y" }}</td>
+          <td>{{ item.days }}</td>
+          <td>{{ item.reason }}</td>
+          <td>
+            <form method="post" class="decide">
+              {% csrf_token %}
+              <input type="hidden" name="op" value="leave">
+              <input type="hidden" name="pk" value="{{ item.pk }}">
+              <button class="icon ok" name="action" value="approve" title="Approve">✓</button>
+              <button class="icon no" name="action" value="reject" title="Reject">✕</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="cheer">Hooray, no pending Leave approvals!</p>{% endif %}
+</section>
+<section class="attend-block">
+  <h2>Pending Compensatory off Approvals</h2>
+  <p class="cheer">Hooray, no pending Compensatory off approvals!</p>
+</section>
+
+{% elif tab == "penalized" %}
+<section class="attend-block">
+  <p class="info-banner">Penalized Leave has been moved to the regularize &amp; cancel penalties tab under attendance. Please <a href="{% url 'team:attendance' %}?tab=penalties">Click here</a> to view.</p>
+</section>
+
+{% elif tab == "past" %}
+<section class="attend-block">
+  <h2>Past Leave Requests</h2>
+  <form class="filter-row" method="get">
+    <input type="hidden" name="tab" value="past">
+    <label>From<input type="date" name="from" value="{{ start }}"></label>
+    <label>To<input type="date" name="to" value="{{ end }}"></label>
+    <label>Leave Type
+      <select name="leave_type"><option value="">All</option>{% for leave_type in leave_types %}<option value="{{ leave_type.pk }}" {% if chosen_type == leave_type.pk|stringformat:"s" %}selected{% endif %}>{{ leave_type.name }}</option>{% endfor %}</select>
+    </label>
+    <label>Leave Status
+      <select name="status">
+        <option value="">All</option>
+        <option value="approved" {% if chosen_status == "approved" %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if chosen_status == "rejected" %}selected{% endif %}>Rejected</option>
+        <option value="cancelled" {% if chosen_status == "cancelled" %}selected{% endif %}>Cancelled</option>
+      </select>
+    </label>
+    <label>Business Unit<select name="unit"><option value="">All</option>{% for name in units %}<option {% if unit == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Department<select name="department"><option value="">All</option>{% for name in departments %}<option {% if department == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Location<select name="location"><option value="">All</option>{% for name in locations %}<option {% if location == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="grow">Search<input name="q" value="{{ query }}" placeholder="Search"></label>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <p class="muted">Total {{ past_total }}</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Employee Number</th><th>Department</th><th>Location</th><th>Business Unit</th><th>Legal Entity</th><th>Leave Dates</th><th>Leave Type</th><th>Status</th><th>Leave Note</th></tr></thead>
+      <tbody>
+        {% for row in past_rows %}
+        <tr>
+          <td>{{ row.item.employee.full_name }}<small>{{ row.item.employee.designation.name }}</small></td>
+          <td>{{ row.item.employee.employee_code }}</td>
+          <td>{{ row.item.employee.department.name }}</td>
+          <td>{{ row.item.employee.location.name }}</td>
+          <td>{{ row.item.employee.business_unit.name }}</td>
+          <td>{{ row.entity }}</td>
+          <td>{{ row.when }}<small>{{ row.day_label }}</small></td>
+          <td>{{ row.item.leave_type.name }}<small>Requested on {{ row.requested }}</small></td>
+          <td>{{ row.item.get_status_display }}{% if row.item.approver %}<small>by {{ row.item.approver.full_name }}</small>{% endif %}</td>
+          <td>{{ row.item.reason }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="10">No records found</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">{{ showing_from }} to {{ showing_to }} of {{ past_total }} · Page {{ page }} of {{ pages }}</p>
+</section>
+
+{% elif tab == "encashment" %}
+<section class="attend-block">
+  <h2>Pending Encashment Requests</h2>
+  {% if encash_pending %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Leave Type</th><th>Days</th><th>Note</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in encash_pending %}
+        <tr>
+          <td>{{ item.employee.full_name }}</td>
+          <td>{{ item.leave_type.name }}</td>
+          <td>{{ item.days }}</td>
+          <td>{{ item.note|default:"—" }}</td>
+          <td>
+            <form method="post" class="decide">
+              {% csrf_token %}
+              <input type="hidden" name="op" value="encash">
+              <input type="hidden" name="pk" value="{{ item.pk }}">
+              <button class="icon ok" name="action" value="approve" title="Approve">✓</button>
+              <button class="icon no" name="action" value="reject" title="Reject">✕</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="cheer">Hooray, no pending leave encashment requests!</p>{% endif %}
+</section>
+<section class="attend-block">
+  <h2>Past Encashment Requests</h2>
+  <form class="filter-row" method="get">
+    <input type="hidden" name="tab" value="encashment">
+    <label>From<input type="date" name="from" value="{{ start }}"></label>
+    <label>To<input type="date" name="to" value="{{ end }}"></label>
+    <label>Leave Type<select name="leave_type"><option value="">All</option>{% for leave_type in leave_types %}<option value="{{ leave_type.pk }}" {% if chosen_type == leave_type.pk|stringformat:"s" %}selected{% endif %}>{{ leave_type.name }}</option>{% endfor %}</select></label>
+    <label>Request Status
+      <select name="status">
+        <option value="">All</option>
+        <option value="approved" {% if chosen_status == "approved" %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if chosen_status == "rejected" %}selected{% endif %}>Rejected</option>
+      </select>
+    </label>
+    <label class="grow">Search<input name="q" value="{{ query }}" placeholder="Search"></label>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Employee Number</th><th>Department</th><th>Location</th><th>Business Unit</th><th>Leave Type</th><th>Encashment Days</th><th>Action Taken</th><th>Note</th></tr></thead>
+      <tbody>
+        {% for item in encash_rows %}
+        <tr>
+          <td>{{ item.employee.full_name }}</td>
+          <td>{{ item.employee.employee_code }}</td>
+          <td>{{ item.employee.department.name }}</td>
+          <td>{{ item.employee.location.name }}</td>
+          <td>{{ item.employee.business_unit.name }}</td>
+          <td>{{ item.leave_type.name }}</td>
+          <td>{{ item.days }}</td>
+          <td>{{ item.get_status_display }}{% if item.approver %}<small>by {{ item.approver.full_name }}</small>{% endif %}</td>
+          <td>{{ item.note|default:"—" }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="9">No records found</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% elif tab == "reports" %}
+<section class="attend-block">
+  <h2>Leave Report</h2>
+  <form class="range-form" method="get">
+    <input type="hidden" name="tab" value="reports">
+    <label>From<input type="date" name="from" value="{{ start }}"></label>
+    <label>To<input type="date" name="to" value="{{ end }}"></label>
+    <button class="btn" type="submit">Apply</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Employee Number</th><th>Department</th><th>Approved days in range</th><th>Pending requests</th></tr></thead>
+      <tbody>
+        {% for row in report_rows %}
+        <tr>
+          <td>{{ row.person.full_name }}</td>
+          <td>{{ row.person.employee_code }}</td>
+          <td>{{ row.person.department.name }}</td>
+          <td>{{ row.days }}</td>
+          <td>{{ row.pending }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="5">No direct reports to summarise.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

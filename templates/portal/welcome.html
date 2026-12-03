@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<section class="welcome">
+  <article class="welcome-banner">
+    <div class="welcome-id">
+      <span class="welcome-avatar">{{ me.full_name|initials }}</span>
+      <div>
+        <h2>{{ me.full_name }}</h2>
+        <p>{{ me.designation.name }} · {{ me.location.name }}</p>
+      </div>
+    </div>
+    <a class="welcome-meter" href="{% url 'me:profile' %}">
+      <span class="ring" style="--pct: {{ percent }}; --tone: #f2c14e"><span>{{ percent }}%</span></span>
+      <span>Your profile is incomplete<br><u>Go to My Profile</u></span>
+    </a>
+  </article>
+
+  <div class="welcome-main">
+    <section class="card">
+      <div class="card-title">
+        <div>
+          <h3>Introduce yourself</h3>
+          <p class="muted">We would love to know more about yourself</p>
+        </div>
+        <span class="muted">{{ filled }}/{{ prompts|length }}</span>
+      </div>
+      {% for prompt in prompts %}
+        <div class="welcome-row">
+          <div>
+            <strong>{{ prompt.title }}</strong>
+            {% if prompt.hint %}<p class="muted">{{ prompt.hint }}</p>{% endif %}
+            {% if prompt.body %}<p>{{ prompt.body }}</p>{% endif %}
+          </div>
+          <details>
+            <summary>{% if prompt.body %}Edit{% else %}Add response{% endif %}</summary>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="prompt" value="{{ prompt.code }}">
+              <textarea class="input" name="body" rows="3" required>{{ prompt.body }}</textarea>
+              <button class="btn btn-tiny" type="submit">Save</button>
+            </form>
+          </details>
+        </div>
+      {% endfor %}
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <div>
+          <h3>Complete your onboarding tasks</h3>
+          <p class="muted">Finish your tasks in order to have a smooth onboarding experience</p>
+        </div>
+        <span class="muted">{{ done }}/{{ tasks|length }}</span>
+      </div>
+      {% for task in tasks %}
+        <div class="welcome-row">
+          <div>
+            <strong>{{ task.row.title }}</strong>
+          </div>
+          {% if task.overdue %}<span class="late">Overdue by {{ task.late_days }} days</span>
+          {% elif task.row.is_done %}<span class="muted">Done</span>
+          {% elif task.row.due_on %}<span class="muted">Due {{ task.row.due_on|pretty_date }}</span>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="muted">No onboarding tasks are open.</p>
+      {% endfor %}
+    </section>
+
+    <section class="card">
+      <h3>Explore TIF HR HUB</h3>
+      <p class="muted">The places you will use most often.</p>
+      <div class="explore-grid">
+        <a href="{% url 'me:finances' %}"><b>Finance</b><span>Salary, payslips, and tax in one place.</span></a>
+        <a href="{% url 'me:leave' %}"><b>Leaves</b><span>Balances, policy, and time off.</span></a>
+        <a href="{% url 'me:attendance' %}"><b>Attendance</b><span>Log, stats, and attendance policy.</span></a>
+        <a href="{% url 'portal:inbox' %}"><b>Inbox</b><span>Tasks waiting for your action.</span></a>
+        <a href="{% url 'me:documents' %}"><b>Documents</b><span>Policies and files shared with you.</span></a>
+        <a href="{% url 'me:performance' %}"><b>Goals</b><span>Objectives assigned to you.</span></a>
+        <a href="{% url 'me:expenses' %}"><b>Expenses</b><span>Claims for official spend.</span></a>
+        <a href="{% url 'engage:wall' %}"><b>Engage</b><span>Posts, polls, and praise.</span></a>
+      </div>
+    </section>
+  </div>
+
+  <aside class="welcome-side">
+    <section class="card">
+      <h3>We're here to assist you</h3>
+      {% if partner %}
+        <div class="person-line">
+          <span class="avatar">{{ partner.full_name|initials }}</span>
+          <div>
+            <strong>{{ partner.full_name }}</strong>
+            <small>{{ partner.designation.name }}</small>
+            <a href="mailto:{{ partner.work_email }}">{{ partner.work_email }}</a>
+          </div>
+        </div>
+      {% else %}
+        <p class="muted">Your People partner will appear here.</p>
+      {% endif %}
+    </section>
+    <section class="card">
+      <h3>Share your thought</h3>
+      <p class="muted">We'd love to hear your thoughts.</p>
+      <form method="post" action="{% url 'engage:wall' %}">
+        {% csrf_token %}
+        <input type="hidden" name="kind" value="post">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <textarea class="input" name="body" rows="3" placeholder="Write a note for the wall" required></textarea>
+        <button class="btn" type="submit">Post on the wall</button>
+      </form>
+    </section>
+    <section class="card">
+      <div class="card-title"><h3>My team</h3><a href="{% url 'people:org_chart' %}">Go to org tree</a></div>
+      {% if manager %}
+        <p class="kicker">Reporting manager</p>
+        <div class="person-line">
+          <span class="avatar">{{ manager.full_name|initials }}</span>
+          <div><strong>{{ manager.full_name }}</strong><small>{{ manager.designation.name }}</small></div>
+        </div>
+      {% endif %}
+      {% if peers %}
+        <p class="kicker">Peers</p>
+        {% for person in peers %}
+          <div class="person-line">
+            <span class="avatar">{{ person.full_name|initials }}</span>
+            <div><strong>{{ person.full_name }}</strong><small>{{ person.designation.name }}</small></div>
+          </div>
+        {% endfor %}
+      {% endif %}
+      {% if reports %}
+        <p class="kicker">Reportees</p>
+        {% for person in reports %}
+          <div class="person-line">
+            <span class="avatar">{{ person.full_name|initials }}</span>
+            <div><strong>{{ person.full_name }}</strong><small>{{ person.designation.name }}</small></div>
+          </div>
+        {% endfor %}
+      {% endif %}
+    </section>
+  </aside>
+</section>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+
+{% if current == "week" %}
+  {% if sheet %}
+  <section class="attend-block">
+    <h2>Week of {{ sheet.week_start|pretty_date }}</h2>
+    <p class="muted">{{ sheet.get_status_display }} · {{ sheet.total_hours }} h{% if sheet.decision_note %} · {{ sheet.decision_note }}{% endif %}</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Project</th><th>Client</th><th>Hours</th><th>Note</th>{% if editable %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+          {% for entry in entries %}
+          <tr>
+            <td>{{ entry.work_date|pretty_date }}</td>
+            <td>{{ entry.project.name }}<small>{{ entry.project.code }}</small></td>
+            <td>{{ entry.project.client.name }}</td>
+            <td>{{ entry.hours }}</td>
+            <td>{{ entry.note|default:"—" }}</td>
+            {% if editable %}
+            <td>
+              <form method="post" class="decide">
+                {% csrf_token %}
+                <input type="hidden" name="op" value="delete">
+                <input type="hidden" name="entry" value="{{ entry.pk }}">
+                <button class="btn btn-ghost" type="submit">Remove</button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% empty %}
+          <tr><td colspan="6">No entries this week. Add time from the Add timesheet tab.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if editable %}
+    <form method="post" class="decide">{% csrf_token %}<input type="hidden" name="op" value="submit"><button class="btn" type="submit">Submit week</button></form>
+    {% endif %}
+  </section>
+  {% else %}
+  <p class="cheer">No timesheet is open for this week.</p>
+  {% endif %}
+
+{% elif current == "history" %}
+  <section class="attend-block">
+    <h2>Earlier weeks</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Week starting</th><th>Status</th><th>Hours</th><th>Entries</th></tr></thead>
+        <tbody>
+          {% for item in history %}
+          <tr>
+            <td>{{ item.week_start|pretty_date }}</td>
+            <td>{{ item.get_status_display }}</td>
+            <td>{{ item.total_hours }}</td>
+            <td>{{ item.entries.all|length }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4">No earlier weeks.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="attend-block">
+    <h2>Time entries</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Week</th><th>Date</th><th>Project</th><th>Client</th><th>Hours</th><th>Note</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for item in history %}
+            {% for entry in item.entries.all %}
+            <tr>
+              <td>{{ item.week_start|pretty_date }}</td>
+              <td>{{ entry.work_date|pretty_date }}</td>
+              <td>{{ entry.project.name }}</td>
+              <td>{{ entry.project.client.name }}</td>
+              <td>{{ entry.hours }}</td>
+              <td>{{ entry.note|default:"—" }}</td>
+              <td>{{ item.get_status_display }}</td>
+            </tr>
+            {% endfor %}
+          {% empty %}
+          <tr><td colspan="7">No earlier time entries.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+{% elif current == "add" %}
+  <section class="attend-block">
+    <h2>Add timesheet</h2>
+    {% if editable %}
+    <p class="muted">Week of {{ sheet.week_start|pretty_date }} to {{ week_end|pretty_date }}. Saving a project and date that already exist updates those hours.</p>
+    <form class="form-card" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="op" value="add">
+      <label>Project
+        <select class="input" name="project" required>
+          {% for project in projects %}<option value="{{ project.pk }}">{{ project.name }} · {{ project.client.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Date <input class="input" type="date" name="work_date" min="{{ sheet.week_start|date:'Y-m-d' }}" max="{{ week_end|date:'Y-m-d' }}" required></label>
+      <label>Hours <input class="input" type="number" step="0.25" min="0.25" max="24" name="hours" required></label>
+      <label>Note <input class="input" name="note" maxlength="200"></label>
+      <button class="btn" type="submit">Save entry</button>
+    </form>
+    {% elif sheet %}
+    <p class="cheer">This week is {{ sheet.get_status_display|lower }}. New time can be added when the week is a draft or has been rejected.</p>
+    {% else %}
+    <p class="cheer">No timesheet is open for this week.</p>
+    {% endif %}
+  </section>
+
+{% endif %}
+{% endblock %}

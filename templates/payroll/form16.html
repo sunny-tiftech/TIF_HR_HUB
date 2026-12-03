@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load static hrms %}
+{% block content %}
+<div class="no-print table-actions">
+  <a class="btn btn-ghost" href="{{ back }}">Back</a>
+  <button class="btn" type="button" onclick="window.print()">Print</button>
+</div>
+<article class="form16">
+  <header>
+    <div>
+      <p class="payslip-mock">Mock Form 16</p>
+      <h1>FORM NO. 16</h1>
+      <p class="form16-sub">Certificate of tax deducted at source on salary</p>
+    </div>
+    <img src="{% static 'brand/payslip-logo.png' %}" alt="TIF Technologies">
+  </header>
+
+  <div class="form16-pair">
+    <div>
+      <span>Employer</span>
+      <strong>{% if company %}{{ company.legal_name }}{% else %}TIF Technologies Private Limited{% endif %}</strong>
+      <p>
+        {% if company %}
+          {{ company.address_line1 }}{% if company.address_line2 %}, {{ company.address_line2 }}{% endif %}<br>
+          {{ company.city }}{% if company.state %}, {{ company.state }}{% endif %} {{ company.postal_code }}<br>
+          {{ company.email }}
+        {% endif %}
+      </p>
+    </div>
+    <div>
+      <span>Employee</span>
+      <strong>{{ person.full_name }}</strong>
+      <p>
+        {{ person.employee_code }} · {{ person.designation.name }}<br>
+        {% if address %}{{ address.line1 }}{% if address.line2 %}, {{ address.line2 }}{% endif %}<br>{{ address.city }}, {{ address.state }} {{ address.postal_code }}{% else %}{{ person.location.name }}{% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="form16-meta">
+    <div><span>PAN of the deductor</span><strong>{% if company and company.pan %}{{ company.pan }}{% else %}—{% endif %}</strong></div>
+    <div><span>TAN of the deductor</span><strong>{% if company and company.tan %}{{ company.tan }}{% else %}—{% endif %}</strong></div>
+    <div><span>PAN of the employee</span><strong>{% if personal and personal.pan_number %}{{ personal.pan_number }}{% else %}—{% endif %}</strong></div>
+    <div><span>Assessment year</span><strong>{{ sheet.assessment_year }}</strong></div>
+    <div><span>Certificate no.</span><strong>{{ sheet.certificate_no }}</strong></div>
+    <div><span>Financial year</span><strong>{{ fiscal }}</strong></div>
+    <div><span>Period from</span><strong>{{ sheet.period_from|date:"d M Y" }}</strong></div>
+    <div><span>Period to</span><strong>{{ sheet.period_to|date:"d M Y" }}</strong></div>
+  </div>
+
+  <h2>Part A · Amount paid and tax deducted</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Quarter</th>
+        <th>Amount paid</th>
+        <th>Tax deducted</th>
+        <th>Tax deposited</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in sheet.quarters %}
+      <tr>
+        <td>{{ row.name }}</td>
+        <td class="num">{{ row.paid|rupee }}</td>
+        <td class="num">{{ row.deducted|rupee }}</td>
+        <td class="num">{{ row.deducted|rupee }}</td>
+      </tr>
+      {% endfor %}
+      <tr class="is-total">
+        <td>Total</td>
+        <td class="num">{{ sheet.quarter_paid|rupee }}</td>
+        <td class="num">{{ sheet.quarter_tax|rupee }}</td>
+        <td class="num">{{ sheet.quarter_tax|rupee }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Tax deposited through challan</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Sl.</th>
+        <th>Salary month</th>
+        <th>Tax deposited</th>
+        <th>Date of deposit</th>
+        <th>Challan reference</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in sheet.challans %}
+      <tr>
+        <td>{{ row.sl }}</td>
+        <td>{{ row.month }}</td>
+        <td class="num">{{ row.amount|rupee }}</td>
+        <td>{{ row.date|date:"d M Y" }}</td>
+        <td>{{ row.ref }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5">No tax was deposited for this year.</td></tr>
+      {% endfor %}
+      <tr class="is-total">
+        <td colspan="2">Total</td>
+        <td class="num">{{ sheet.quarter_tax|rupee }}</td>
+        <td colspan="2"></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="form16-verify">
+    <p>I, {{ sheet.signatory_name }}, {{ sheet.signatory_title }} of {% if company %}{{ company.legal_name }}{% else %}TIF Technologies{% endif %}, certify that <strong>{{ tax.tax|rupee }}</strong> ({{ sheet.words }}) has been deducted from salary and deposited. This mock certificate is prepared from the company payroll records.</p>
+    <p><span>Place</span> {{ sheet.place }}</p>
+    <p><span>Date</span> {{ sheet.issued_on|date:"d M Y" }}</p>
+    <p><span>Name</span> {{ sheet.signatory_name }}</p>
+    <p class="payslip-sign">This is a computer generated mock certificate and does not require a signature.</p>
+  </div>
+
+  <h2 class="form16-part">Part B · Salary paid and tax deducted</h2>
+  <p class="form16-regime">Opting out of the new tax regime under section 115BAC(1A): <strong>No</strong></p>
+  <table class="form16-lines">
+    <tbody>
+      <tr><td>1</td><td>Gross salary</td><td class="num"></td></tr>
+      <tr><td></td><td>(a) Salary under section 17(1)</td><td class="num">{{ tax.salary_received|rupee }}</td></tr>
+      <tr><td></td><td>(b) Value of perquisites under section 17(2)</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td></td><td>(c) Profits in lieu of salary under section 17(3)</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td></td><td>(d) Total</td><td class="num">{{ tax.salary_received|rupee }}</td></tr>
+      <tr><td></td><td>(e) Salary reported from any other employer</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td>2</td><td>Allowances exempt under section 10</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td></td><td>Travel concession, gratuity, pension, leave encashment, house rent allowance, and other special allowances</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td>3</td><td>Salary from the current employer</td><td class="num">{{ tax.salary_received|rupee }}</td></tr>
+      <tr><td>4</td><td>Deductions under section 16</td><td class="num"></td></tr>
+      <tr><td></td><td>(a) Standard deduction under section 16(ia)</td><td class="num">{{ tax.standard_deduction|rupee }}</td></tr>
+      <tr><td></td><td>(b) Entertainment allowance under section 16(ii)</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td></td><td>(c) Tax on employment under section 16(iii)</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr class="is-total"><td>5</td><td>Total deduction under section 16</td><td class="num">{{ tax.standard_deduction|rupee }}</td></tr>
+      <tr class="is-total"><td>6</td><td>Income chargeable under the head “Salaries”</td><td class="num">{{ sheet.salary_income|rupee }}</td></tr>
+      <tr><td>7</td><td>Other income reported by the employee</td><td class="num"></td></tr>
+      <tr><td></td><td>(a) Income under the head Other Sources</td><td class="num">{{ tax.other_income|rupee }}</td></tr>
+      <tr><td></td><td>(b) Income or admissible loss from house property</td><td class="num">{% if sheet.house %}-{{ sheet.house|rupee }}{% else %}{{ 0|rupee }}{% endif %}</td></tr>
+      <tr class="is-total"><td>8</td><td>Gross total income</td><td class="num">{{ sheet.gross_total|rupee }}</td></tr>
+      <tr><td>9</td><td>Deductions under Chapter VI-A</td><td class="num"></td></tr>
+      <tr><td></td><td>Section 80C</td><td class="num">{{ sheet.via.80c|rupee }}</td></tr>
+      <tr><td></td><td>Section 80CCC</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td></td><td>Section 80CCD(1)</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td></td><td>Section 80CCD(1B)</td><td class="num">{{ sheet.via.80ccd1b|rupee }}</td></tr>
+      <tr><td></td><td>Section 80CCD(2)</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td></td><td>Section 80D</td><td class="num">{{ sheet.via.80d|rupee }}</td></tr>
+      <tr><td></td><td>Section 80E</td><td class="num">{{ sheet.via.80e|rupee }}</td></tr>
+      <tr><td></td><td>Section 80G</td><td class="num">{{ sheet.via.80g|rupee }}</td></tr>
+      <tr><td></td><td>Section 80TTA</td><td class="num">{{ sheet.via.80tta|rupee }}</td></tr>
+      <tr><td></td><td>Other provisions of Chapter VI-A</td><td class="num">{{ sheet.via.other|rupee }}</td></tr>
+      <tr class="is-total"><td>10</td><td>Aggregate deduction under Chapter VI-A</td><td class="num">{{ sheet.via.total|rupee }}</td></tr>
+      <tr class="is-total"><td>11</td><td>Total taxable income</td><td class="num">{{ tax.taxable|rupee }}</td></tr>
+      <tr><td>12</td><td>Tax on total income</td><td class="num">{{ tax.computation.gross_tax|rupee }}</td></tr>
+      <tr><td>13</td><td>Rebate under section 87A</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td>14</td><td>Surcharge</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr><td>15</td><td>Health and education cess</td><td class="num">{{ tax.computation.cess|rupee }}</td></tr>
+      <tr><td>16</td><td>Relief under section 89</td><td class="num">{{ 0|rupee }}</td></tr>
+      <tr class="is-total"><td>17</td><td>Net tax payable</td><td class="num">{{ tax.tax|rupee }}</td></tr>
+    </tbody>
+  </table>
+
+  <div class="form16-verify">
+    <p>I, {{ sheet.signatory_name }}, {{ sheet.signatory_title }}, certify that the salary and tax figures above are true and complete as per the company payroll records for {{ fiscal }}.</p>
+    <p><span>Place</span> {{ sheet.place }}</p>
+    <p><span>Date</span> {{ sheet.issued_on|date:"d M Y" }}</p>
+    <p><span>Name</span> {{ sheet.signatory_name }}</p>
+    <p class="payslip-sign">Mock Form 16 · amounts are in INR · computer generated, no signature required.</p>
+  </div>
+</article>
+{% endblock %}

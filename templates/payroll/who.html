@@ -1,0 +1,13 @@
+{% if panel %}
+<form class="dir-filters pay-who" method="get">
+  <label>Employee
+    <select class="input" name="employee" onchange="this.form.submit()">
+      {% for item in people %}
+        <option value="{{ item.employee_code }}" {% if item.pk == person.pk %}selected{% endif %}>{{ item.full_name }} · {{ item.employee_code }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% if request.GET.tab %}<input type="hidden" name="tab" value="{{ request.GET.tab }}">{% endif %}
+  {% if request.GET.fy %}<input type="hidden" name="fy" value="{{ request.GET.fy }}">{% endif %}
+</form>
+{% endif %}

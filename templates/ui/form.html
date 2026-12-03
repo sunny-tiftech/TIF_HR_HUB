@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<form class="form-card" method="post" action="{{ post_to|default:request.path }}" {% if multipart %}enctype="multipart/form-data"{% endif %}>
+  {% csrf_token %}
+  {% if form %}{{ form.as_p }}{% endif %}
+  {% if manual %}
+    {% for field in fields %}
+      {% if field.hidden %}
+        <input type="hidden" name="{{ field.name }}" value="{{ field.value }}">
+      {% else %}
+        <label class="manual-field">{{ field.label }}
+          {% if field.options %}
+            <select class="input" name="{{ field.name }}">
+              {% for value, label in field.options %}<option value="{{ value }}" {% if field.value|stringformat:"s" == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          {% elif field.textarea %}
+            <textarea class="input" name="{{ field.name }}" rows="4"></textarea>
+          {% else %}
+            <input class="input" name="{{ field.name }}" type="{{ field.type|default:'text' }}" value="{{ field.value|default:'' }}">
+          {% endif %}
+        </label>
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+  <div class="form-actions">
+    <button class="btn" type="submit">{{ submit_label|default:"Save" }}</button>
+    {% if cancel_href %}<a class="btn btn-ghost" href="{{ cancel_href }}">Cancel</a>{% endif %}
+  </div>
+</form>
+{% endblock %}

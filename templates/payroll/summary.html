@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% include "payroll/who.html" %}
+<section class="card pay-summary">
+  <div>
+    <span>Payroll summary</span>
+    <strong>Last processed cycle</strong>
+    <p>{% if slip %}{{ slip.cycle.start_date|date:"d M" }} – {{ slip.cycle.end_date|date:"d M" }}{% else %}No cycle processed yet{% endif %}</p>
+  </div>
+  <div>
+    <span>Working days</span>
+    <strong>{% if slip %}{{ slip.working_days }}{% else %}—{% endif %}</strong>
+  </div>
+  <div>
+    <span>Loss of pay</span>
+    <strong>{% if slip %}{{ slip.lop_days }}{% else %}0{% endif %}</strong>
+  </div>
+  <div>
+    <span>Payslip</span>
+    {% if slip %}<a href="{% url 'payroll:my_pay' %}?tab=payslips&amp;year={{ slip.cycle.year }}&amp;month={{ slip.cycle.month }}{{ keep }}">View payslip</a>{% else %}<p>Not released</p>{% endif %}
+  </div>
+</section>
+<div class="pay-split">
+  <section class="card">
+    <h2>Payment information</h2>
+    {% if bank %}
+    <p class="pay-label">Payment mode</p>
+    <p>Bank transfer</p>
+    <div class="pay-facts">
+      <div><span>Bank name</span><strong>{{ bank.bank_name }}</strong></div>
+      <div><span>Account number</span><strong>{{ bank.account_number }}</strong></div>
+      <div><span>IFSC code</span><strong>{{ bank.ifsc }}</strong></div>
+      <div><span>Name on the account</span><strong>{{ person.full_name }}</strong></div>
+      <div><span>Branch</span><strong>{{ person.location.city }}</strong></div>
+    </div>
+    {% else %}<p class="muted">Bank details are not on file.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Identity information</h2>
+    <p><strong>PAN</strong> {% if personal and personal.pan_number %}{{ personal.pan_number }}{% else %}Not added{% endif %}</p>
+    <div class="pay-facts">
+      <div><span>Name</span><strong>{{ person.full_name }}</strong></div>
+      <div><span>Date of birth</span><strong>{{ person.date_of_birth|pretty_date }}</strong></div>
+      <div><span>Parent's name</span><strong>{% if personal and personal.father_name %}{{ personal.father_name }}{% else %}—{% endif %}</strong></div>
+    </div>
+    <h3>Documents</h3>
+    {% if documents %}
+      <ul class="list">{% for item in documents %}<li>{{ item.title }} <span class="muted">{{ item.document_type.name }}</span></li>{% endfor %}</ul>
+    {% else %}
+      <p class="muted">Photo ID and address proof will show here once they are uploaded on the employee profile.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

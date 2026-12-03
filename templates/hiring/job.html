@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<p>{{ job.department.name }} · {{ job.location.name }} · {{ job.openings }} opening{{ job.openings|pluralize }} · {{ job.get_status_display }}</p>
+<p>Hiring manager {{ job.hiring_manager.full_name }}</p>
+<p>{{ job.description }}</p>
+<section class="card cycle-block">
+  <h2>Candidates · {{ candidates|length }}</h2>
+  {% for person in candidates %}
+    {% if "hire.manage" in perm_codes %}
+    <form class="cycle-form" method="post" action="{% url 'hiring:move' person.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div>
+        <strong>{{ person.full_name }}</strong>
+        <p>{{ person.source }}{% if person.email %} · {{ person.email }}{% endif %}</p>
+      </div>
+      <div class="cycle-fields">
+        <select class="input" name="stage">
+          {% for stage in stages %}<option value="{{ stage.pk }}" {% if stage.pk == person.stage_id %}selected{% endif %}>{{ stage.name }}</option>{% endfor %}
+        </select>
+        <button class="btn" type="submit">Move</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="cycle-row">
+      <div>
+        <strong>{{ person.full_name }}</strong>
+        <p>{{ person.source }} · {{ person.stage.name }}</p>
+      </div>
+    </div>
+    {% endif %}
+  {% empty %}<p class="cycle-empty">No candidates yet. Add one against this job.</p>{% endfor %}
+</section>
+{% endblock %}

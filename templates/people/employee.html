@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<header class="card profile-hero">
+  <div class="person">
+    <span class="avatar lg">{{ employee.full_name|initials }}</span>
+    <div>
+      <strong>{{ employee.full_name }}</strong>
+      <p>{{ employee.employee_code }} · {{ employee.designation.name }} · {{ employee.department.name }} · {{ employee.location.name }}</p>
+      <p>{{ employee.work_email }} · {{ employee.phone|default:"No phone" }} · {{ employee.get_employment_status_display }}</p>
+    </div>
+  </div>
+</header>
+
+{% if current == "about" or current == "job" %}
+<section class="profile-facts">
+  <div><span>Business unit</span><strong>{{ employee.business_unit.name }}</strong></div>
+  <div><span>Cost center</span><strong>{{ employee.cost_center.code }}</strong><small>{{ employee.cost_center.name }}</small></div>
+  <div><span>Department</span><strong>{{ employee.department.name }}</strong></div>
+  <div><span>Job title</span><strong>{{ employee.designation.name }}</strong></div>
+  <div><span>Location</span><strong>{{ employee.location.city }}</strong><small>{{ employee.location.name }}</small></div>
+  <div><span>Manager</span><strong>{{ employee.manager.full_name|default:"—" }}</strong></div>
+  <div><span>Joined</span><strong>{{ employee.date_of_joining|pretty_date }}</strong></div>
+  <div><span>Employment type</span><strong>{{ employee.get_employment_type_display }}</strong></div>
+  <div><span>Notice period</span><strong>{{ employee.notice_days }} days</strong></div>
+</section>
+
+{% elif current == "personal" %}
+<section class="profile-facts">
+  <div><span>Gender</span><strong>{{ employee.get_gender_display }}</strong></div>
+  <div><span>Date of birth</span><strong>{{ employee.date_of_birth|pretty_date }}</strong></div>
+  <div><span>Personal email</span><strong>{{ employee.personal_email|default:"—" }}</strong></div>
+  {% if personal %}
+    <div><span>Father's name</span><strong>{{ personal.father_name|default:"—" }}</strong></div>
+    <div><span>Blood group</span><strong>{{ personal.blood_group|default:"—" }}</strong></div>
+    <div><span>Marital status</span><strong>{{ personal.get_marital_status_display|default:"—" }}</strong></div>
+    <div><span>Nationality</span><strong>{{ personal.nationality|default:"—" }}</strong></div>
+    <div><span>PAN</span><strong>{{ personal.pan_number|default:"—" }}</strong></div>
+    <div><span>Aadhaar</span><strong>{% if personal.aadhaar_last4 %}•••• {{ personal.aadhaar_last4 }}{% else %}—{% endif %}</strong></div>
+  {% endif %}
+</section>
+{% if addresses %}
+<h2 class="profile-sub">Addresses</h2>
+<section class="profile-facts">
+  {% for address in addresses %}
+  <div>
+    <span>{{ address.get_kind_display }}</span>
+    <strong>{{ address.line1 }}</strong>
+    <small>{% if address.line2 %}{{ address.line2 }}, {% endif %}{{ address.city }}, {{ address.state }} {{ address.postal_code }}</small>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+{% if contacts %}
+<h2 class="profile-sub">Emergency contacts</h2>
+<section class="profile-facts">
+  {% for contact in contacts %}
+  <div><span>{{ contact.relation }}</span><strong>{{ contact.name }}</strong><small>{{ contact.phone }}</small></div>
+  {% endfor %}
+</section>
+{% endif %}
+{% if banks %}
+<h2 class="profile-sub">Bank accounts</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Bank</th><th>Account</th><th>IFSC</th><th>Type</th></tr></thead>
+    <tbody>{% for bank in banks %}<tr><td>{{ bank.bank_name }}</td><td>{{ bank.account_number }}</td><td>{{ bank.ifsc }}</td><td>{{ bank.get_account_type_display }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+
+{% elif current == "documents" %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Type</th><th>Title</th><th>Identifier</th><th>Issued</th><th>Expires</th></tr></thead>
+    <tbody>
+      {% for doc in documents %}
+      <tr>
+        <td>{{ doc.document_type.name }}</td>
+        <td>{{ doc.title }}{% if doc.file %} · <a href="{{ doc.file.url }}">Download</a>{% endif %}</td>
+        <td>{{ doc.identifier|default:"—" }}</td>
+        <td>{{ doc.issued_on|pretty_date }}</td>
+        <td>{{ doc.expires_on|pretty_date }}</td>
+      </tr>
+      {% empty %}
+      <tr><td class="empty" colspan="5">No documents on file.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if "people.manage" in perm_codes %}
+<form class="form-card" method="post" action="{% url 'people:upload_document' employee.employee_code %}" enctype="multipart/form-data">
+  {% csrf_token %}
+  <h2>Add a document</h2>
+  <label>Title <input class="input" name="title"></label>
+  <label>Type
+    <select class="input" name="document_type">
+      {% for choice in document_types %}<option value="{{ choice.pk }}">{{ choice.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>File <input class="input" type="file" name="file" required></label>
+  <button class="btn" type="submit">Upload</button>
+</form>
+{% endif %}
+
+{% elif current == "attendance" %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Late</th></tr></thead>
+    <tbody>
+      {% for day in days %}
+      <tr>
+        <td>{{ day.work_date|pretty_date }}</td>
+        <td>{{ day.get_status_display }}</td>
+        <td>{% if day.first_in %}{{ day.first_in|time:"H:i" }}{% else %}—{% endif %}</td>
+        <td>{% if day.last_out %}{{ day.last_out|time:"H:i" }}{% else %}—{% endif %}</td>
+        <td>{% if day.late_minutes %}{{ day.late_minutes }} min{% else %}—{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td class="empty" colspan="5">No attendance days yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif current == "leave" %}
+<h2 class="profile-sub">Balances</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Leave type</th><th>Available</th></tr></thead>
+    <tbody>
+      {% for balance in balances %}<tr><td>{{ balance.leave_type.name }}</td><td>{{ balance.available }}</td></tr>{% empty %}<tr><td class="empty" colspan="2">No balances for this year.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<h2 class="profile-sub">Requests</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for item in leaves %}
+      <tr>
+        <td>{{ item.leave_type.name }}</td>
+        <td>{{ item.start_date|pretty_date }}</td>
+        <td>{{ item.end_date|pretty_date }}</td>
+        <td>{{ item.days }}</td>
+        <td>{{ item.get_status_display }}</td>
+      </tr>
+      {% empty %}<tr><td class="empty" colspan="5">No leave requests.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif current == "salary" %}
+{% if salary %}
+<section class="profile-facts">
+  <div><span>Annual CTC</span><strong>{{ salary.annual_ctc|rupee }}</strong></div>
+</section>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Component</th><th>Monthly</th></tr></thead>
+    <tbody>{% for line in salary.lines.all %}<tr><td>{{ line.component.name }}</td><td>{{ line.monthly_amount|rupee }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+<h2 class="profile-sub">Payslips</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Cycle</th><th>Net pay</th></tr></thead>
+    <tbody>
+      {% for slip in payslips %}<tr><td><a href="{% url 'payroll:payslip' slip.pk %}">{{ slip.cycle.label }}</a></td><td>{{ slip.net_pay|rupee }}</td></tr>{% empty %}<tr><td class="empty" colspan="2">No payslips yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% else %}
+<ol class="timeline">
+  {% for when, title, detail in events %}
+  <li>
+    <time>{{ when|pretty_date }}</time>
+    <div><strong>{{ title }}</strong><p>{{ detail }}</p></div>
+  </li>
+  {% empty %}
+  <li><div><strong>No timeline yet</strong><p>Job changes, praise, and assets will show up here.</p></div></li>
+  {% endfor %}
+</ol>
+{% endif %}
+{% endblock %}

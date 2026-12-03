@@ -1,0 +1,72 @@
+{% load static hrms %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ page_title|default:"Home" }} · TIF HR HUB{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=77">
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <a class="brand" href="{% url 'portal:home' %}" title="TIF HR HUB">
+        <img src="{% static 'brand/logo-mark.png' %}" alt="TIF HR HUB">
+      </a>
+      {% for item in navigation %}
+        <a class="mod {% if item.active %}active{% endif %}" href="{{ item.href }}" title="{{ item.label }}">
+          {% icon item.icon %}
+          <span>{{ item.label }}</span>
+          {% if item.code == "inbox" and inbox_count %}<span class="badge">{{ inbox_count }}</span>{% endif %}
+        </a>
+      {% endfor %}
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <label class="btn btn-ghost burger" for="nav-toggle">Menu</label>
+        <a class="lockup" href="{% url 'portal:home' %}">
+          <img class="lockup-full" src="{% static 'brand/logo-lockup.png' %}" alt="HR HUB · HRMS portal">
+        </a>
+        <form class="search" method="get" action="{% url 'people:directory' %}">
+          <input type="search" name="q" placeholder="Search people, titles, codes" value="{{ request.GET.q }}">
+        </form>
+        <div class="who">
+          <a href="{% url 'portal:inbox' %}">Inbox{% if inbox_count %} ({{ inbox_count }}){% endif %}</a>
+          {% if me %}
+            <span class="avatar">{{ me.full_name|initials }}</span>
+            <span class="who-name">{{ me.full_name }}</span>
+          {% endif %}
+          <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button class="btn btn-ghost btn-tiny" type="submit">Sign out</button>
+          </form>
+        </div>
+      </header>
+      <div class="stage">
+        <input class="nav-toggle" id="nav-toggle" type="checkbox">
+        <aside class="subnav">
+          <h2>{{ active_module.label|default:"People" }}</h2>
+          {% for child in active_module.children %}
+            <a href="{{ child.href }}" class="{% if child.active %}active{% endif %}">{{ child.label }}</a>
+          {% endfor %}
+        </aside>
+        <div class="content">
+        {% if messages %}
+          <ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% block content %}{% endblock %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="{% static 'js/app.js' %}?v=5"></script>
+  <script>
+    (function () {
+      if (location.protocol !== "https:") return;
+      var input = document.querySelector("input[name=csrfmiddlewaretoken]");
+      if (!input) return;
+      document.cookie = "csrftoken=" + input.value + "; Path=/; Secure; SameSite=None; Partitioned";
+    })();
+  </script>
+</body>
+</html>

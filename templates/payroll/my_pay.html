@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% include "payroll/who.html" %}
+<nav class="subtabs">
+  {% for item in pay_tabs %}<a href="{{ item.href }}" class="{% if item.active %}is-active{% endif %}">{{ item.label }}</a>{% endfor %}
+</nav>
+
+{% if tab == "salary" %}
+<div class="pay-home">
+  <div class="pay-split">
+    <section class="card pay-comp">
+      <span>Current compensation</span>
+      <strong class="pay-figure">{% if salary %}{{ salary.annual_ctc|rupee }}<small>/ annum</small>{% else %}Not assigned{% endif %}</strong>
+    </section>
+    <section class="card pay-comp">
+      <span>Payroll</span>
+      <div class="pay-facts">
+        <div><span>Pay cycle</span><strong>Monthly</strong></div>
+        <div><span>Monthly gross</span><strong>{{ gross|rupee }}</strong></div>
+      </div>
+    </section>
+  </div>
+  <section class="card">
+    <h2>Salary timeline</h2>
+    {% for item in timeline %}
+    <article class="salary-rev">
+      <header>
+        <strong>Salary revision</strong>
+        <span>Effective {{ item.effective|pretty_date }}</span>
+        {% if item.current %}<em>Current</em>{% endif %}
+      </header>
+      <div class="salary-rev-row">
+        <div><span>Regular salary</span><strong>{{ item.amount|rupee }}</strong></div>
+        <b class="salary-eq">=</b>
+        <div><span>Total</span><strong>{{ item.amount|rupee }}</strong></div>
+        <label class="salary-break" for="open-break-{{ item.key }}">View salary breakdown</label>
+      </div>
+    </article>
+    <div class="break-screen">
+      <input class="hide" type="checkbox" id="open-break-{{ item.key }}">
+      <label class="drawer-mask" for="open-break-{{ item.key }}"></label>
+      <section class="break-drawer">
+        <header><strong>Salary breakdown · {{ item.effective|pretty_date }}</strong><label for="open-break-{{ item.key }}">×</label></header>
+        <div class="drawer-pad">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Earnings</th><th>Monthly</th><th>Annually</th></tr></thead>
+              <tbody>
+                {% for row in item.rows %}
+                <tr><td>{{ row.name }}</td><td>{{ row.monthly|rupee }}</td><td>{{ row.annual|rupee }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="muted">These amounts add up to {{ item.amount|rupee }} a year. Payslip net pay also deducts income tax.</p>
+        </div>
+      </section>
+    </div>
+    {% empty %}<p class="muted">No salary is assigned yet.</p>{% endfor %}
+  </section>
+</div>
+
+{% elif tab == "payslips" %}
+<div class="slip-layout">
+  <section class="card">
+    <form method="get" class="pay-year">
+      <input type="hidden" name="tab" value="payslips">
+      {% if keep %}<input type="hidden" name="employee" value="{{ person.employee_code }}">{% endif %}
+      <label>Year
+        <select class="input" name="year" onchange="this.form.submit()">
+          {% for value in years %}<option value="{{ value }}" {% if value == year %}selected{% endif %}>{{ value }}</option>{% endfor %}
+        </select>
+      </label>
+    </form>
+    <ul class="month-list">
+      {% for item in months %}
+      <li class="{% if item.number == selected.number %}is-on{% endif %}">
+        <a href="?tab=payslips&amp;year={{ year }}&amp;month={{ item.number }}{{ keep }}">{{ item.label }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="card">
+    <h2>{{ selected.label }}</h2>
+    {% if selected.original %}
+      <article class="pay-revision">
+        <div>
+          <strong>Final salary slip</strong>
+          <p>The original slip is the one to keep. The mock copy is no longer shown.</p>
+        </div>
+        {% if selected.file %}
+          <a class="btn" href="{{ selected.file }}">View final salary slip</a>
+        {% else %}
+          <a class="btn" href="{% url 'payroll:slip_sheet' year selected.number %}{% if keep %}?employee={{ person.employee_code }}{% endif %}">View final salary slip</a>
+        {% endif %}
+      </article>
+    {% elif selected.mock %}
+      <article class="pay-revision">
+        <div>
+          <strong>Mock salary slip</strong>
+          <p>This stands in until payroll uploads the original or marks this mock as the final slip.</p>
+        </div>
+        <a class="btn" href="{% url 'payroll:slip_sheet' year selected.number %}{% if keep %}?employee={{ person.employee_code }}{% endif %}">View mock salary slip</a>
+      </article>
+    {% else %}
+      <section class="perf-empty">
+        <strong>Payslip has not been released yet</strong>
+        <p>The mock slip opens on the 1st of the following month.</p>
+      </section>
+    {% endif %}
+    {% if panel %}
+    <form method="post" class="pay-panel" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="employee" value="{{ person.employee_code }}">
+      <input type="hidden" name="year" value="{{ year }}">
+      <input type="hidden" name="month" value="{{ selected.number }}">
+      <h3>Payroll panel</h3>
+      <label>Upload original salary slip <input class="input" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg"></label>
+      <div class="pay-actions">
+        {% if selected.mock %}
+          <button class="btn" name="op" value="approve-slip" type="submit">Mark mock as original</button>
+        {% endif %}
+        <button class="btn btn-ghost" name="op" value="upload-slip" type="submit">Upload original</button>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+</div>
+
+{% elif tab == "income-tax" %}
+{% include "payroll/income_tax.html" %}
+
+{% else %}
+<div class="table-actions">
+  <form method="get" class="pay-year">
+    <input type="hidden" name="tab" value="claims">
+    {% if keep %}<input type="hidden" name="employee" value="{{ person.employee_code }}">{% endif %}
+    <select class="input" name="fy" onchange="this.form.submit()">
+      {% for value in fiscal_years %}<option value="{{ value }}" {% if value == fiscal %}selected{% endif %}>{{ value }}</option>{% endfor %}
+    </select>
+  </form>
+  <label class="btn" for="open-claim">New claim</label>
+</div>
+<div class="pay-stack">
+<section class="card">
+  <h2>Component claims summary</h2>
+  <p class="muted">Projected amount that can be claimed till the end of this financial year.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Component</th><th>Type</th><th>Annual</th><th>Accrued</th><th>Claimed</th><th>Remaining</th></tr></thead>
+      <tbody>
+        {% for item in pending_claims %}
+        <tr>
+          <td>{{ item.name }}</td><td>{{ item.component_type }}</td>
+          <td>{{ item.annual_amount|rupee }}</td><td>{{ item.accrued|rupee }}</td><td>{{ item.claimed|rupee }}</td>
+          <td>{{ item.remaining|rupee }}</td>
+        </tr>
+        {% empty %}<tr><td class="empty" colspan="6">No records found</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="card">
+  <h2>Pending claims</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Component</th><th>Type</th><th>Claimed amount</th><th>Note</th><th>Claimed on</th></tr></thead>
+      <tbody>
+        {% for item in pending_claims %}
+        <tr><td>{{ item.name }}</td><td>{{ item.component_type }}</td><td>{{ item.claimed|rupee }}</td><td>{{ item.note|default:"—" }}</td><td>{{ item.claimed_on|pretty_date }}</td></tr>
+        {% empty %}<tr><td class="empty" colspan="5">No records found</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="card">
+  <h2>Past claims</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Component</th><th>Claimed</th><th>Note</th><th>Claimed on</th></tr></thead>
+      <tbody>
+        {% for item in past_claims %}
+        <tr><td>{{ item.name }}</td><td>{{ item.claimed|rupee }}</td><td>{{ item.note|default:"—" }}</td><td>{{ item.claimed_on|pretty_date }}</td></tr>
+        {% empty %}<tr><td class="empty" colspan="4">No records found</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+</div>
+<input class="hide" type="checkbox" id="open-claim">
+<label class="drawer-mask" for="open-claim"></label>
+<form class="team-drawer claim-drawer" method="post">
+  {% csrf_token %}
+  <input type="hidden" name="op" value="claim">
+  <input type="hidden" name="employee" value="{{ person.employee_code }}">
+  <header><strong>New component claim</strong><label for="open-claim">×</label></header>
+  <div class="drawer-pad">
+    <label>Component name <input class="input" name="name" required></label>
+    <label>Type <input class="input" name="component_type" value="Reimbursement"></label>
+    <label>Annual amount <input class="input" name="amount" required></label>
+    <label>Amount claimed now <input class="input" name="claimed" value="0"></label>
+    <label>Note <textarea class="input" name="note" rows="3"></textarea></label>
+  </div>
+  <footer><label class="btn btn-ghost" for="open-claim">Cancel</label><button class="btn">Submit</button></footer>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TIF HR HUB">
+  <rect width="64" height="64" rx="16" fill="#c4552a"/>
+  <circle cx="32" cy="18" r="6" fill="#fffdf9"/>
+  <circle cx="16" cy="44" r="6" fill="#fffdf9"/>
+  <circle cx="48" cy="44" r="6" fill="#fffdf9"/>
+  <path d="M32 24 L20 38 M32 24 L44 38 M22 44 H42" fill="none" stroke="#fffdf9" stroke-width="3" stroke-linecap="round"/>
+</svg>

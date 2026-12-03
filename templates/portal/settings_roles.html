@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Permission</th>{% for row in matrix %}<th>{{ row.role.name }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for perm in permissions %}
+      <tr>
+        <td>{{ perm.name }}<div class="muted">{{ perm.code }}</div></td>
+        {% for row in matrix %}<td>{% if perm.id in row.owned %}Yes{% else %}—{% endif %}</td>{% endfor %}
+      </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

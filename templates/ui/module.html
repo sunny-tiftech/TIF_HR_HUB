@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% if add_form %}
+<div class="master-screen">
+  <div class="master-bar"><label class="btn" for="open-master">+ {{ add_title }}</label></div>
+  <input class="hide" type="radio" name="master-panel" id="master-closed" {% if not open_form %}checked{% endif %}>
+  <input class="hide" type="radio" name="master-panel" id="open-master" {% if open_form %}checked{% endif %}>
+  <label class="kra-mask" for="master-closed"></label>
+  <aside class="kra-drawer" aria-label="{{ add_title }}">
+    <header>
+      <strong>{{ add_title }}</strong>
+      <label for="master-closed" class="icon-x" aria-label="Close">×</label>
+    </header>
+    <form class="master-form" method="post">
+      {% csrf_token %}
+      <div class="drawer-pad">
+        {% for field in add_form %}
+          <label>{{ field.label }}
+            {% if field.options %}
+              <select class="input" name="{{ field.name }}" {% if field.required %}required{% endif %}>
+                <option value="">Select</option>
+                {% for value, label in field.options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+              </select>
+            {% elif field.kind == "check" %}
+              <input type="checkbox" name="{{ field.name }}">
+            {% else %}
+              <input class="input" name="{{ field.name }}" {% if field.required %}required{% endif %}>
+            {% endif %}
+          </label>
+        {% endfor %}
+      </div>
+      <footer>
+        <label class="btn btn-ghost" for="master-closed">Cancel</label>
+        <button class="btn" type="submit">Add</button>
+      </footer>
+    </form>
+  </aside>
+</div>
+{% endif %}
+{% if filters %}
+  <form class="filters" method="get">
+    {% for f in filters %}
+      <label>{{ f.label }}
+        <select class="input" name="{{ f.name }}" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for value, label in f.options %}
+            <option value="{{ value }}" {% if f.selected == value|stringformat:"s" or f.selected == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    {% endfor %}
+  </form>
+{% endif %}
+{% if stats %}
+  <section class="stats">
+    {% for stat in stats %}<article class="stat"><span>{{ stat.label }}</span><strong>{{ stat.value }}</strong></article>{% endfor %}
+  </section>
+{% endif %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for row in page_obj %}
+        <tr>
+          {% for cell in row.cells %}
+            <td>
+              {% if cell.href %}<a href="{{ cell.href }}">{% endif %}
+              {% if cell.tone %}<span class="pill pill-{{ cell.tone }}">{{ cell.text }}</span>{% else %}{{ cell.text }}{% endif %}
+              {% if cell.href %}</a>{% endif %}
+            </td>
+          {% endfor %}
+          {% if "actions" in row %}
+            <td class="actions">
+              {% for action in row.actions %}
+                <form method="post" action="{{ action.href }}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="{{ action.action|default:'toggle' }}">
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  {% for key, value in action.fields.items %}
+                    <input type="hidden" name="{{ key }}" value="{{ value }}">
+                  {% endfor %}
+                  <button class="btn btn-tiny {{ action.tone }}" type="submit">{{ action.label }}</button>
+                </form>
+              {% endfor %}
+            </td>
+          {% endif %}
+        </tr>
+      {% empty %}
+        <tr><td class="empty" colspan="{{ columns|length }}">{{ empty }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if extra_rows %}
+  <div class="table-wrap" style="margin-top:14px">
+    <table>
+      <thead><tr>{% for column in extra_columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in extra_rows %}
+          <tr>{% for cell in row.cells %}<td>{{ cell.text }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% if page_obj.has_other_pages %}
+  <div class="pager">
+    {% if page_obj.has_previous %}<a href="?{{ query_prefix }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="?{{ query_prefix }}&page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

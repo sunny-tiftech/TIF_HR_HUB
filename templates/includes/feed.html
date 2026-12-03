@@ -1,0 +1,89 @@
+{% load hrms %}
+{% for item in feed %}
+  <article class="feed-item feed-{{ item.kind }}">
+    {% if item.kind == "post" %}
+      <div class="feed-who">
+        <span class="avatar">{{ item.post.author.full_name|initials }}</span>
+        <div>
+          <strong>{{ item.post.author.full_name }}</strong>
+          <small class="muted">Post</small>
+        </div>
+      </div>
+      <p>{{ item.post.body }}</p>
+      <div class="social-bar">
+        <div class="social-left">
+          <form method="post" action="{% url 'engage:wall' %}">
+            {% csrf_token %}
+            <input type="hidden" name="kind" value="react">
+            <input type="hidden" name="post" value="{{ item.post.pk }}">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="text-action {% if item.mine == 'like' %}is-on{% endif %}" name="reaction" value="like" type="submit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3zm2.3-1.4 2.2-4.2A2 2 0 0 1 13.3 4H14a2 2 0 0 1 2 2v3h3.2a2 2 0 0 1 2 2.3l-1 6A2 2 0 0 1 18.2 19H9.3V9.6z"/></svg>
+              Like
+            </button>
+          </form>
+          <button class="text-action" type="button" data-comment-open>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>
+            Comment
+          </button>
+        </div>
+        <div class="social-right">
+          <span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3zm2.3-1.4 2.2-4.2A2 2 0 0 1 13.3 4H14a2 2 0 0 1 2 2v3h3.2a2 2 0 0 1 2 2.3l-1 6A2 2 0 0 1 18.2 19H9.3V9.6z"/></svg>
+            {{ item.counts.like|add:item.counts.celebrate|add:item.counts.support }} reactions
+          </span>
+          <span>·</span>
+          <span>{{ item.post.comments.count }} Comments</span>
+        </div>
+      </div>
+      <ul class="comment-list">
+        {% for comment in item.post.comments.all %}
+          <li><strong>{{ comment.author.full_name }}</strong> {{ comment.body }}</li>
+        {% empty %}
+          <li><button class="first-comment" type="button" data-comment-open>Be the first person to comment</button></li>
+        {% endfor %}
+      </ul>
+      <form class="comment-form" method="post" action="{% url 'engage:wall' %}" hidden>
+        {% csrf_token %}
+        <input type="hidden" name="kind" value="comment">
+        <input type="hidden" name="post" value="{{ item.post.pk }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input class="input" name="body" placeholder="Write a comment" required>
+        <button class="btn btn-tiny" type="submit">Comment</button>
+      </form>
+    {% elif item.kind == "poll" %}
+      <div class="feed-who">
+        <span class="avatar">{{ item.poll.author.full_name|initials }}</span>
+        <div>
+          <strong>{{ item.poll.author.full_name }}</strong>
+          <small class="muted">{% if item.active %}Active poll{% else %}Poll{% endif %} · closes {{ item.poll.closes_on|date:"j M" }} · {{ item.total }} votes</small>
+        </div>
+      </div>
+      <p>{{ item.poll.question }}</p>
+      <div class="poll-choices">
+        {% for option in item.options %}
+          <form method="post" action="{% url 'engage:polls' %}">
+            {% csrf_token %}
+            <input type="hidden" name="option" value="{{ option.id }}">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="poll-choice {% if item.mine == option.id %}is-mine{% endif %}" type="submit">
+              <span>{{ option.label }}</span>
+              <b>{{ option.pct }}%</b>
+            </button>
+          </form>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="feed-who">
+        <span class="avatar">{{ item.praise.author.full_name|initials }}</span>
+        <div>
+          <strong>{{ item.praise.author.full_name }}</strong>
+          <small class="muted">Praise{% if item.praise.badge %} · {{ item.praise.badge.name }}{% endif %}</small>
+        </div>
+      </div>
+      <p><b>{{ item.praise.recipient.full_name }}</b> — {{ item.praise.message }}</p>
+    {% endif %}
+  </article>
+{% empty %}
+  <p class="quiet">Nothing on the wall yet.</p>
+{% endfor %}

@@ -1,0 +1,176 @@
+from decimal import Decimal
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import Permission, Role, UserRole
+from apps.core.access import require
+from apps.core.present import plain, qtabs, render_module, status
+from apps.leave.models import LeaveBalance, LeaveType
+from apps.organization.models import CaptureSetting, Company
+from apps.payroll.models import PayGroup, StatutoryConfig
+from apps.people.models import Employee
+
+
+@login_required
+def organization(request):
+    require(request, "settings.manage")
+    company = Company.objects.first()
+    if request.method == "POST" and company:
+        for field in ("name", "legal_name", "cin", "pan", "tan", "gstin", "email", "phone", "address_line1", "city", "state", "postal_code"):
+            setattr(company, field, request.POST.get(field, getattr(company, field)))
+        company.save()
+        messages.success(request, "Organization profile saved.")
+        return redirect("settings:organization")
+    return render(request, "portal/settings_org.html", {"page_title": "Organization", "company": company, "crumbs": ["Settings", "Organization"]})
+
+
+@login_required
+def roles(request):
+    require(request, "settings.manage")
+    matrix = []
+    permissions = list(Permission.objects.all())
+    for role in Role.objects.prefetch_related("role_permissions__permission"):
+        owned = {rp.permission_id for rp in role.role_permissions.all()}
+        matrix.append({"role": role, "owned": owned})
+    return render(request, "portal/settings_roles.html", {"page_title": "Roles & permissions", "matrix": matrix, "permissions": permissions, "crumbs": ["Settings", "Roles"]})
+
+
+@login_required
+def users(request):
+    require(request, "settings.manage")
+    rows = []
+    for link in UserRole.objects.select_related("user", "role").order_by("user__email", "role__name"):
+        rows.append({"cells": [plain(link.user.email), plain(link.user.get_full_name() or "—"), plain(link.role.name), status("active" if link.user.is_active else "closed")]})
+    return render_module(request, title="Users", nav="settings", crumbs=["Settings", "Users"], columns=["Email", "Name", "Role", "Status"], rows=rows, intro="Logins and the roles attached to them. A person can hold more than one role.")
+
+
+def _yes(value):
+    return value in ("1", "yes", "on", "true")
+
+
+def _credit_type(leave_type, year):
+    for employee in Employee.objects.exclude(employment_status=Employee.Status.EXITED):
+        LeaveBalance.objects.get_or_create(
+            employee=employee,
+            leave_type=leave_type,
+            year=year,
+            defaults={"opening": leave_type.annual_quota, "accrued": 0},
+        )
+
+
+@login_required
+def leave(request):
+    require(request, "settings.manage")
+    tabs, current = qtabs(request, "settings:leave", [("types", "Leave types"), ("counts", "Leave counts"), ("policy", "Policies")], "types")
+    year = timezone.localdate().year
+    types = list(LeaveType.objects.all())
+    editing = None
+    if request.GET.get("edit"):
+        editing = LeaveType.objects.filter(pk=request.GET.get("edit")).first()
+    if request.method == "POST":
+        op = request.POST.get("op")
+        if op == "type":
+            name = (request.POST.get("name") or "").strip()
+            code = (request.POST.get("code") or "").strip().lower().replace(" ", "-")
+            quota = Decimal(request.POST.get("annual_quota") or "0")
+            item = LeaveType.objects.filter(pk=request.POST.get("id")).first() if request.POST.get("id") else None
+            if not name or not code:
+                messages.error(request, "Name and code are required.")
+            else:
+                try:
+                    if item is None:
+                        item = LeaveType.objects.create(
+                            name=name,
+                            code=code,
+                            annual_quota=quota,
+                            is_paid=_yes(request.POST.get("is_paid")),
+                            allow_half_day=_yes(request.POST.get("allow_half_day")),
+                            requires_approval=_yes(request.POST.get("requires_approval")),
+                            color=(request.POST.get("color") or "#c4552a").strip(),
+                        )
+                        _credit_type(item, year)
+                        messages.success(request, f"{name} added and credited for {year}.")
+                    else:
+                        item.name = name
+                        item.code = code
+                        item.annual_quota = quota
+                        item.is_paid = _yes(request.POST.get("is_paid"))
+                        item.allow_half_day = _yes(request.POST.get("allow_half_day"))
+                        item.requires_approval = _yes(request.POST.get("requires_approval"))
+                        item.color = (request.POST.get("color") or item.color).strip()
+                        item.save()
+                        if _yes(request.POST.get("apply_counts")):
+                            LeaveBalance.objects.filter(leave_type=item, year=year).update(opening=quota)
+                        messages.success(request, f"{name} updated.")
+                except IntegrityError:
+                    messages.error(request, "A leave type with that name or code already exists.")
+                else:
+                    return redirect("settings:leave")
+        elif op == "count":
+            employee = get_object_or_404(Employee, pk=request.POST.get("employee"))
+            leave_type = get_object_or_404(LeaveType, pk=request.POST.get("leave_type"))
+            chosen_year = int(request.POST.get("year") or year)
+            balance, _ = LeaveBalance.objects.get_or_create(employee=employee, leave_type=leave_type, year=chosen_year, defaults={"opening": 0})
+            balance.opening = Decimal(request.POST.get("opening") or "0")
+            balance.accrued = Decimal(request.POST.get("accrued") or "0")
+            balance.save(update_fields=["opening", "accrued", "updated_at"])
+            messages.success(request, f"{employee.full_name} now has {balance.available} {leave_type.name} days available in {chosen_year}.")
+            return redirect(f"{reverse('settings:leave')}?tab=counts")
+        elif op == "policy":
+            item = get_object_or_404(LeaveType, pk=request.POST.get("leave_type"))
+            item.policy_summary = (request.POST.get("policy_summary") or "").strip()
+            if request.POST.get("annual_quota") not in (None, ""):
+                item.annual_quota = Decimal(request.POST.get("annual_quota"))
+            item.save(update_fields=["policy_summary", "annual_quota", "updated_at"])
+            messages.success(request, f"Policy saved for {item.name}.")
+            return redirect(f"{reverse('settings:leave')}?tab=policy&type={item.code}")
+    chosen = LeaveType.objects.filter(code=request.GET.get("type")).first() or (types[0] if types else None)
+    balances = LeaveBalance.objects.filter(year=year).select_related("employee", "leave_type").order_by("employee__first_name", "leave_type__name")
+    return render(request, "portal/settings_leave.html", {
+        "page_title": "Leave settings",
+        "crumbs": ["Settings", "Leave"],
+        "tabs": tabs,
+        "current": current,
+        "types": types,
+        "editing": editing,
+        "year": year,
+        "balances": balances,
+        "employees": Employee.objects.exclude(employment_status=Employee.Status.EXITED).order_by("first_name", "last_name"),
+        "chosen": chosen,
+        "intro": "Define leave types, the yearly count each person receives, and the policy employees read on Me → Leave.",
+    })
+
+
+@login_required
+def attendance(request):
+    require(request, "settings.manage")
+    setting = CaptureSetting.objects.first()
+    if request.method == "POST" and setting:
+        setting.web_clock_enabled = bool(request.POST.get("web_clock_enabled"))
+        setting.remote_clock_enabled = bool(request.POST.get("remote_clock_enabled"))
+        setting.require_remote_note = bool(request.POST.get("require_remote_note"))
+        setting.allow_partial_day = bool(request.POST.get("allow_partial_day"))
+        setting.save()
+        messages.success(request, "Attendance capture updated.")
+        return redirect("settings:attendance")
+    return render(request, "portal/settings_attendance.html", {"page_title": "Attendance settings", "setting": setting, "crumbs": ["Settings", "Attendance"]})
+
+
+@login_required
+def payroll(request):
+    require(request, "settings.manage")
+    config = StatutoryConfig.objects.first()
+    if request.method == "POST" and config:
+        config.pf_employee_percent = request.POST.get("pf_employee_percent") or config.pf_employee_percent
+        config.pf_wage_ceiling = request.POST.get("pf_wage_ceiling") or config.pf_wage_ceiling
+        config.standard_deduction = request.POST.get("standard_deduction") or config.standard_deduction
+        config.fiscal_year = request.POST.get("fiscal_year") or config.fiscal_year
+        config.save()
+        messages.success(request, "Statutory settings saved.")
+        return redirect("settings:payroll")
+    return render(request, "portal/settings_payroll.html", {"page_title": "Payroll settings", "config": config, "groups": PayGroup.objects.all(), "crumbs": ["Settings", "Payroll"]})

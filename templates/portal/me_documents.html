@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs">Me / Documents</div><h1>My documents</h1></div></div>
+<ul class="list">
+  {% for doc in documents %}
+    <li>{{ doc.document_type.name }} · {{ doc.title }}{% if doc.file %} · <a href="{{ doc.file.url }}">Download</a>{% endif %}</li>
+  {% empty %}<li>No documents on your file yet.</li>{% endfor %}
+</ul>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+<div class="page-head"><h1>Employee Directory</h1></div>
+<form class="dir-filters" method="get">
+  <select class="input" name="unit" onchange="this.form.submit()">
+    <option value="">Business Unit</option>
+    {% for item in units %}<option value="{{ item.pk }}" {% if selected.unit == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select>
+  <select class="input" name="department" onchange="this.form.submit()">
+    <option value="">Department</option>
+    {% for item in departments %}<option value="{{ item.pk }}" {% if selected.department == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select>
+  <select class="input" name="location" onchange="this.form.submit()">
+    <option value="">Location</option>
+    {% for item in locations %}<option value="{{ item.pk }}" {% if selected.location == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.city }}</option>{% endfor %}
+  </select>
+  <select class="input" name="cost" onchange="this.form.submit()">
+    <option value="">Cost Center</option>
+    {% for item in costs %}<option value="{{ item.pk }}" {% if selected.cost == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select>
+  <select class="input" name="legal" onchange="this.form.submit()">
+    <option value="">Legal Entity</option>
+    {% for item in companies %}<option value="{{ item.pk }}" {% if selected.legal == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.legal_name }}</option>{% endfor %}
+  </select>
+  <input class="input grow" name="q" value="{{ selected.q }}" placeholder="Search">
+  {% if can_add %}<a class="btn" href="{% url 'people:new' %}">Add employee</a>{% endif %}
+</form>
+<p class="dir-count">Showing {{ shown }} of {{ shown }}</p>
+{% if people %}
+<div class="dir-grid">
+  {% for person in people %}
+  <a class="dir-card" href="{% url 'people:employee' person.employee_code %}">
+    <b class="dir-avatar" style="background: {{ person.pk|avatar_color }}">{{ person.full_name|initials }}</b>
+    <span>
+      <strong>{{ person.full_name }}</strong>
+      <em>{{ person.designation.name }}</em>
+      <small>Department: {{ person.department.name }}</small>
+      <small>Location: {{ person.location.city }}</small>
+      <small>Email: {{ person.work_email }}</small>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p class="profile-empty">No employees match these filters.</p>
+{% endif %}
+{% endblock %}

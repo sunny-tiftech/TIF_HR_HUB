@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+
+{% if current == "meetings" %}
+  <nav class="subtabs" aria-label="Meetings">
+    <a href="?tab=meetings&amp;view=mine" class="{% if view == 'mine' %}is-active{% endif %}">My Meetings</a>
+    <a href="?tab=meetings&amp;view=templates" class="{% if view == 'templates' %}is-active{% endif %}">Agenda Templates</a>
+  </nav>
+  {% if view == "templates" %}
+    <div class="perf-head">
+      <div><h2>Agenda templates</h2><p>Reuse an agenda the next time you schedule a 1:1.</p></div>
+      <a class="btn" href="?tab=meetings&amp;view=templates&amp;form=1">Add template</a>
+    </div>
+    {% if show_form %}
+      <form class="form-card" method="post">{% csrf_token %}
+        <input type="hidden" name="op" value="template">
+        <label>Title <input class="input" name="title" required></label>
+        <label>Agenda <textarea class="input" name="body" rows="4"></textarea></label>
+        <button class="btn" type="submit">Save template</button>
+      </form>
+    {% endif %}
+    <ul class="list">
+      {% for item in templates %}<li><strong>{{ item.title }}</strong><br>{{ item.body }}</li>{% empty %}<li>No agenda templates yet.</li>{% endfor %}
+    </ul>
+  {% else %}
+    <div class="perf-head">
+      <div>
+        <h2>1:1 meetings</h2>
+        <p>Discover meetings you've initiated or ones where you're involved as a participant.</p>
+      </div>
+      <a class="btn" href="?tab=meetings&amp;view=mine&amp;form=1">Schedule 1:1 meeting</a>
+    </div>
+    <form class="filters" method="get">
+      <input type="hidden" name="tab" value="meetings">
+      <input type="hidden" name="view" value="mine">
+      <label>Meeting type
+        <select class="input" name="type"><option>1:1</option></select>
+      </label>
+      <label>From <input class="input" type="date" name="from" value="{{ date_from }}"></label>
+      <label>To <input class="input" type="date" name="to" value="{{ date_to }}"></label>
+      <button class="btn btn-ghost" type="submit">Apply</button>
+    </form>
+    {% if show_form %}
+      <form class="form-card" method="post">{% csrf_token %}
+        <input type="hidden" name="op" value="meeting">
+        <label>With
+          <select class="input" name="with">{% for person in colleagues %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}</select>
+        </label>
+        <label>When <input class="input" type="datetime-local" name="scheduled_at" required></label>
+        <label>Agenda <textarea class="input" name="agenda" rows="3"></textarea></label>
+        <button class="btn" type="submit">Schedule</button>
+      </form>
+    {% endif %}
+    <div class="perf-board">
+      <aside>
+        <details open><summary>Upcoming meetings <span>{{ upcoming|length }}</span></summary>
+          {% for item in upcoming %}<p>{{ item.scheduled_at|pretty_date }} · {% if item.manager_id == employee.id %}{{ item.employee.full_name }}{% else %}{{ item.manager.full_name }}{% endif %}</p>{% empty %}<p class="muted">None in this range.</p>{% endfor %}
+        </details>
+        <details open><summary>Pending meetings <span>{{ pending_meetings|length }}</span></summary>
+          {% for item in pending_meetings %}<p>{{ item.scheduled_at|pretty_date }} · {{ item.agenda|default:"No agenda" }}</p>{% empty %}<p class="muted">None in this range.</p>{% endfor %}
+        </details>
+        <details open><summary>Completed meetings <span>{{ completed_meetings|length }}</span></summary>
+          {% for item in completed_meetings %}<p>{{ item.scheduled_at|pretty_date }} · {{ item.agenda|default:"No agenda" }}</p>{% empty %}<p class="muted">No past meetings</p>{% endfor %}
+        </details>
+      </aside>
+      <section class="perf-empty">
+        {% if upcoming or pending_meetings or completed_meetings %}
+          <ul class="list">
+            {% for item in upcoming %}
+              <li><strong>{{ item.scheduled_at }}</strong> · {% if item.manager_id == employee.id %}with {{ item.employee.full_name }}{% else %}with {{ item.manager.full_name }}{% endif %}<br>{{ item.agenda }}</li>
+            {% endfor %}
+            {% for item in pending_meetings %}
+              <li><strong>Pending · {{ item.scheduled_at }}</strong><br>{{ item.agenda }}</li>
+            {% endfor %}
+            {% for item in completed_meetings %}
+              <li><strong>Completed · {{ item.scheduled_at }}</strong><br>{{ item.agenda }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="mark">calendar</div>
+          <p>No meetings scheduled in this date range, adjust the date range to view meetings.</p>
+        {% endif %}
+      </section>
+    </div>
+  {% endif %}
+
+{% elif current == "feedback" %}
+  <nav class="subtabs" aria-label="Feedback">
+    <a href="?tab=feedback&amp;view=praise_in" class="{% if view == 'praise_in' %}is-active{% endif %}">Praises Received</a>
+    <a href="?tab=feedback&amp;view=feedback_in" class="{% if view == 'feedback_in' %}is-active{% endif %}">Feedback Received</a>
+    <a href="?tab=feedback&amp;view=praise_out" class="{% if view == 'praise_out' %}is-active{% endif %}">Praises Given</a>
+    <a href="?tab=feedback&amp;view=feedback_out" class="{% if view == 'feedback_out' %}is-active{% endif %}">Feedback Given</a>
+    <a href="?tab=feedback&amp;view=notes" class="{% if view == 'notes' %}is-active{% endif %}">Internal Notes</a>
+  </nav>
+  {% if view == "praise_out" or view == "feedback_out" or view == "notes" %}
+    <form class="form-card" method="post">{% csrf_token %}
+      <input type="hidden" name="op" value="note">
+      <input type="hidden" name="kind" value="{% if view == 'praise_out' %}praise{% elif view == 'notes' %}note{% else %}feedback{% endif %}">
+      <label>For
+        <select class="input" name="recipient">{% for person in colleagues %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}</select>
+      </label>
+      <label>{% if view == 'praise_out' %}Praise{% elif view == 'notes' %}Internal note{% else %}Feedback{% endif %}
+        <textarea class="input" name="body" rows="3" required></textarea>
+      </label>
+      <button class="btn" type="submit">Save</button>
+    </form>
+  {% endif %}
+  {% if view == "praise_in" %}
+    <h2>Praises Received</h2>
+    <p class="muted">This section contains the praises received by me.</p>
+    {% if praise_in %}
+      <ul class="list">{% for note in praise_in %}<li><strong>{{ note.author.full_name }}</strong> — {{ note.body }}</li>{% endfor %}</ul>
+    {% else %}
+      <section class="perf-empty"><div class="mark">trophy</div><strong>No praises received</strong><p>Keep giving your best, keep working hard</p></section>
+    {% endif %}
+  {% elif view == "feedback_in" %}
+    <h2>Feedback Received</h2>
+    {% if feedback_in %}
+      <ul class="list">{% for note in feedback_in %}<li><strong>{{ note.author.full_name }}</strong> — {{ note.body }}</li>{% endfor %}</ul>
+    {% else %}
+      <section class="perf-empty"><strong>No feedback received</strong><p>When someone writes to you, it will show up here.</p></section>
+    {% endif %}
+  {% elif view == "praise_out" %}
+    <h2>Praises Given</h2>
+    {% if praise_out %}
+      <ul class="list">{% for note in praise_out %}<li><strong>{{ note.recipient.full_name }}</strong> — {{ note.body }}</li>{% endfor %}</ul>
+    {% else %}
+      <section class="perf-empty"><strong>No praises given</strong><p>A short note to a teammate goes a long way.</p></section>
+    {% endif %}
+  {% elif view == "feedback_out" %}
+    <h2>Feedback Given</h2>
+    {% if feedback_out %}
+      <ul class="list">{% for note in feedback_out %}<li><strong>{{ note.recipient.full_name }}</strong> — {{ note.body }}</li>{% endfor %}</ul>
+    {% else %}
+      <section class="perf-empty"><strong>No feedback given</strong><p>Share a specific note when you want someone to grow.</p></section>
+    {% endif %}
+  {% else %}
+    <h2>Internal Notes</h2>
+    {% if internal_notes %}
+      <ul class="list">{% for note in internal_notes %}<li><strong>{{ note.recipient.full_name }}</strong> — {{ note.body }}</li>{% endfor %}</ul>
+    {% else %}
+      <section class="perf-empty"><strong>No internal notes</strong><p>Notes you write here stay with you.</p></section>
+    {% endif %}
+  {% endif %}
+
+{% elif current == "pip" %}
+  <nav class="subtabs" aria-label="PIP">
+    <a href="?tab=pip&amp;view=open" class="{% if view == 'open' %}is-active{% endif %}">In process</a>
+    <a href="?tab=pip&amp;view=done" class="{% if view == 'done' %}is-active{% endif %}">Completed</a>
+  </nav>
+  {% if view == "done" %}
+    {% if plans_done %}
+      <ul class="list">{% for plan in plans_done %}<li>{{ plan.title }} · {{ plan.start_date|pretty_date }} to {{ plan.end_date|pretty_date }}</li>{% endfor %}</ul>
+    {% else %}
+      <section class="perf-empty"><strong>No completed plans</strong><p>Finished performance improvement plans will be listed here.</p></section>
+    {% endif %}
+  {% elif plans_open %}
+    <ul class="list">{% for plan in plans_open %}<li><strong>{{ plan.title }}</strong> · {{ plan.get_status_display }}<br>{{ plan.reason }}</li>{% endfor %}</ul>
+  {% else %}
+    <section class="perf-empty"><div class="mark">gauge</div><strong>You're on track</strong><p>No Performance Improvement Plan (PIP) required. Keep up the great work!</p></section>
+  {% endif %}
+
+{% elif current == "reviews" %}
+  <nav class="subtabs" aria-label="Reviews">
+    <a href="?tab=reviews&amp;view=mine" class="{% if view == 'mine' %}is-active{% endif %}">My performance reviews <span class="count">{{ reviews_active|length }}</span></a>
+    <a href="?tab=reviews&amp;view=given" class="{% if view == 'given' %}is-active{% endif %}">Reviews given to others</a>
+  </nav>
+  {% if view == "given" %}
+    <ul class="list">{% for review in reviews_given %}<li>{{ review.employee.full_name }} · {{ review.cycle.name }} · {{ review.get_status_display }}</li>{% empty %}<li>You have not written a review for someone else.</li>{% endfor %}</ul>
+  {% else %}
+    <details class="perf-fold" open>
+      <summary>Active Reviews</summary>
+      {% if reviews_active %}
+        <ul class="list">{% for review in reviews_active %}<li>{{ review.cycle.name }} · {{ review.get_status_display }} · self {{ review.self_rating|default:"—" }} · manager {{ review.manager_rating|default:"—" }}</li>{% endfor %}</ul>
+      {% else %}
+        <p class="perf-banner">No Data Available</p>
+      {% endif %}
+    </details>
+    <details class="perf-fold">
+      <summary>Completed Reviews</summary>
+      {% if reviews_done %}
+        <ul class="list">{% for review in reviews_done %}<li>{{ review.cycle.name }} · {{ review.get_status_display }}</li>{% endfor %}</ul>
+      {% else %}
+        <p class="perf-banner">No Data Available</p>
+      {% endif %}
+    </details>
+  {% endif %}
+
+{% elif current == "competencies" %}
+  <h2>My Competencies</h2>
+  <p class="muted">View and manage your personal competencies, certifications, and rating levels.</p>
+  <section class="perf-stats">
+    <article><span>Total competencies</span><strong>{{ skill_count }}</strong></article>
+    <article><span>Total category count</span><strong>{{ category_count }}</strong></article>
+    <article><span>Pending requests</span><strong>0</strong><a href="?tab=competencies&amp;view=requests">View requests</a></article>
+  </section>
+  {% if view == "requests" %}
+    <section class="perf-empty"><strong>No requests waiting</strong><p>Competency requests from your manager will show up here.</p></section>
+  {% elif skills %}
+    <ul class="list">{% for row in skills %}<li>{{ row.skill.name }} · {{ row.skill.category }} · level {{ row.level }}</li>{% endfor %}</ul>
+  {% else %}
+    <section class="perf-empty"><div class="mark">face</div><strong>No competencies added yet :(</strong></section>
+  {% endif %}
+
+{% else %}
+  <div class="kra-screen">
+    <input class="hide" type="radio" name="kra-panel" id="kra-closed" {% if not open_panel %}checked{% endif %}>
+    <input class="hide" type="radio" name="kra-panel" id="open-kra" {% if open_panel == "kra" %}checked{% endif %}>
+    <input class="hide" type="radio" name="kra-panel" id="open-import" {% if open_panel == "import" %}checked{% endif %}>
+    <div class="perf-head">
+      <h2>My KRAs</h2>
+      {% if goals %}{% include "portal/kra_add_button.html" %}{% endif %}
+    </div>
+    {% if goals %}
+      <ul class="kra-list">
+        {% for goal in goals %}
+          <li>
+            <div><strong>{{ goal.title }}</strong><p>{{ goal.get_kra_type_display }} · {{ goal.timeframe_year }}{% if goal.metric %} · {{ goal.metric }}{% endif %}</p></div>
+            <div class="kra-meta">{{ goal.progress_percent }}%<span>{{ goal.start_date|pretty_date }} – {{ goal.due_date|pretty_date }}</span></div>
+            <div class="bar"><span style="width: {{ goal.progress_percent }}%"></span></div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <section class="perf-empty">
+        <div class="mark">target</div>
+        <strong>Welcome to TIF HR HUB KRAs!</strong>
+        <p>There are no kras available. Add kras to align and track progress.</p>
+        {% include "portal/kra_add_button.html" %}
+      </section>
+    {% endif %}
+
+    <label class="kra-mask" for="kra-closed"></label>
+    <aside class="kra-drawer" aria-label="Add KRA">
+      <header>
+        <strong class="when-add">Add KRA</strong>
+        <strong class="when-import">Import from excel</strong>
+        <label for="kra-closed" class="icon-x" aria-label="Close">×</label>
+      </header>
+      <form method="post" class="kra-form">
+        {% csrf_token %}
+        <input type="hidden" name="op" value="kra">
+        <input type="hidden" name="start_date" id="kra-start" value="{{ kra_year }}-01-01">
+        <input type="hidden" name="end_date" id="kra-end" value="{{ kra_year }}-12-31">
+        <input class="hide" type="radio" name="kra-step" id="step-details" checked>
+        <input class="hide" type="radio" name="kra-step" id="step-measure">
+        <input class="hide" type="radio" name="kra-step" id="step-align">
+        <div class="drawer-body">
+          <ol class="drawer-steps">
+            <li><label for="step-details"><span>1</span> KRA details</label></li>
+            <li><label for="step-measure"><span>2</span> Success measurement</label></li>
+            <li><label for="step-align"><span>3</span> Alignment</label></li>
+          </ol>
+          <section class="step-panel details">
+            <h3>KRA details</h3>
+            <label>What do you want to achieve?
+              <input class="input" name="title" placeholder="Eg. Improve customer satisfaction">
+            </label>
+            <input class="hide" type="checkbox" id="show-desc">
+            <label class="linkish" for="show-desc">+ Add description (Optional)</label>
+            <textarea class="input desc-box" name="description" rows="3" placeholder="Add description"></textarea>
+            <div class="pair">
+              <label>Type
+                <select class="input" name="kra_type">
+                  <option value="individual">Individual</option>
+                  <option value="department">Department</option>
+                  <option value="company">Company</option>
+                </select>
+              </label>
+              <label>Owner
+                <span class="owner-chip"><b>{{ employee.full_name|initials }}</b> {{ employee.full_name }}</span>
+              </label>
+            </div>
+            <div class="pair">
+              <label>Timeframe
+                <select class="input" name="timeframe_year" id="kra-year">
+                  <option value="{{ kra_year }}">{{ kra_year }}</option>
+                  <option value="{{ kra_year|add:1 }}">{{ kra_year|add:1 }}</option>
+                </select>
+              </label>
+              <label>Start and end date
+                <input class="input" id="kra-range" value="1 Jan {{ kra_year }} - 31 Dec {{ kra_year }}" readonly>
+              </label>
+            </div>
+            <input class="hide" type="checkbox" id="show-tags">
+            <label class="linkish" for="show-tags">Show tags</label>
+            <input class="input tags-box" name="tags" placeholder="Tags, separated by commas">
+            <label class="check"><input type="checkbox" name="include_in_reviews" checked> Include this kra in performance reviews</label>
+          </section>
+          <section class="step-panel measure">
+            <h3>Success metric</h3>
+            <div class="pair">
+              <label>Progress type
+                <select class="input" name="progress_type">
+                  <option value="percentage">Percentage</option>
+                  <option value="number">Number</option>
+                  <option value="completed">Completed</option>
+                </select>
+              </label>
+              <div class="pair">
+                <label>Start value <input class="input" name="start_value" value="0"></label>
+                <label>End value <input class="input" name="end_value" value="100"></label>
+              </div>
+            </div>
+            <div class="pair">
+              <label>Progress direction
+                <select class="input" name="direction">
+                  <option value="increase">Increase from</option>
+                  <option value="decrease">Decrease from</option>
+                </select>
+              </label>
+              <label>Metric name (optional) <input class="input" name="metric" placeholder="Select a metric"></label>
+            </div>
+            <label class="check"><input type="checkbox" name="auto_update"> Auto-update progress from a data source</label>
+            <h3>KPIs <span class="muted">Min 1 required</span></h3>
+            <div class="kpi-row">
+              <input class="input" name="kpi_title" placeholder="KPI name">
+              <input class="input" name="kpi_start" placeholder="From" value="0">
+              <input class="input" name="kpi_target" placeholder="To" value="100">
+            </div>
+            <input class="hide" type="checkbox" id="kpi-more">
+            <label class="linkish" for="kpi-more">+ Add kpi</label>
+            <div class="kpi-extra">
+              <div class="kpi-row">
+                <input class="input" name="kpi_title" placeholder="KPI name">
+                <input class="input" name="kpi_start" placeholder="From">
+                <input class="input" name="kpi_target" placeholder="To">
+              </div>
+            </div>
+          </section>
+          <section class="step-panel align">
+            <h3>Search and add parent kra</h3>
+            <label>Parent KRA
+              <select class="input" name="parent">
+                <option value="">No parent</option>
+                {% for goal in parent_goals %}<option value="{{ goal.pk }}">{{ goal.title }} · {{ goal.employee.full_name }}</option>{% endfor %}
+              </select>
+            </label>
+            <p class="perf-banner">Cannot align parent objectives to a private (only managers) kra.</p>
+          </section>
+        </div>
+        <footer>
+          <button class="btn btn-ghost" type="submit" name="save" value="draft">Save as draft</button>
+          <span class="footer-next">
+            <label class="btn next-to-measure" for="step-measure">Next</label>
+            <label class="btn next-to-align" for="step-align">Next</label>
+            <button class="btn next-save" type="submit" name="save" value="active">Save</button>
+          </span>
+        </footer>
+      </form>
+      <form method="post" enctype="multipart/form-data" class="import-form">
+        {% csrf_token %}
+        <input type="hidden" name="op" value="import">
+        <p>Each row in the file becomes a KRA with the same fields as Add KRA: title, description, type, year, dates, metric, values, direction, KPI, and tags.</p>
+        <p><a href="?tab=kras&amp;download=kra">Download sample file</a></p>
+        <label>Excel or CSV file <input class="input" type="file" name="file" accept=".xlsx,.csv" required></label>
+        <button class="btn" type="submit">Import KRAs</button>
+      </form>
+    </aside>
+  </div>
+  <script>
+    document.getElementById("kra-year")?.addEventListener("change", (event) => {
+      const year = event.target.value;
+      document.getElementById("kra-start").value = `${year}-01-01`;
+      document.getElementById("kra-end").value = `${year}-12-31`;
+      document.getElementById("kra-range").value = `1 Jan ${year} - 31 Dec ${year}`;
+    });
+  </script>
+{% endif %}
+{% endblock %}

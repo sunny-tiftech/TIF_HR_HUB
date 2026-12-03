@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<div class="board">
+  {% for column in columns %}
+    <section>
+      <h3 class="serif">{{ column.stage.name }}</h3>
+      {% for person in column.people %}
+        <article>
+          <strong>{{ person.full_name }}</strong>
+          <div class="muted">{{ person.job.title|default:"Pool" }} · {{ person.source }}</div>
+          {% if "hire.manage" in perm_codes %}
+            <form class="line-form" method="post" action="{% url 'hiring:move' person.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <select class="input" name="stage">
+                {% for other in columns %}<option value="{{ other.stage.pk }}" {% if other.stage.pk == person.stage_id %}selected{% endif %}>{{ other.stage.name }}</option>{% endfor %}
+              </select>
+              <button class="btn btn-tiny" type="submit">Move</button>
+            </form>
+          {% endif %}
+        </article>
+      {% empty %}<p class="muted">Empty</p>{% endfor %}
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

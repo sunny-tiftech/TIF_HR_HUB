@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% if current == "salary" and salary %}
+  <p>Annual CTC <strong>{{ salary.annual_ctc|rupee }}</strong> · effective {{ salary.effective_from|pretty_date }} · {{ salary.structure.name }}</p>
+  <div class="table-wrap"><table><thead><tr><th>Component</th><th>Monthly</th></tr></thead><tbody>
+    {% for line in salary.lines.all %}<tr><td>{{ line.component.name }}</td><td class="money">{{ line.monthly_amount|rupee }}</td></tr>{% endfor %}
+  </tbody></table></div>
+{% elif current == "payslips" %}
+  <ul class="list">{% for slip in payslips %}<li><a href="{% url 'payroll:payslip' slip.pk %}">{{ slip.cycle.label }}</a> · net {{ slip.net_pay|rupee }} · {{ slip.get_status_display }}</li>{% empty %}<li>No payslips yet.</li>{% endfor %}</ul>
+{% elif current == "tax" %}
+  {% if latest %}<p>Last finalized month deducted <strong>{{ latest.lines.all|length }}</strong> lines. Estimated TDS is the line named “Tax deducted at source”.</p>
+    <ul class="list">{% for line in latest.lines.all %}{% if line.kind == "deduction" %}<li>{{ line.name }} · {{ line.amount|rupee }}</li>{% endif %}{% endfor %}</ul>
+  {% else %}<p>Tax shows up after the first finalized payslip.</p>{% endif %}
+{% elif current == "loans" %}
+  <ul class="list">{% for loan in loans %}<li>{{ loan.purpose }} · EMI {{ loan.emi_amount|rupee }} · outstanding {{ loan.outstanding|rupee }} · {{ loan.get_status_display }}</li>{% empty %}<li>No loans.</li>{% endfor %}</ul>
+{% else %}
+  <ul class="list">{% for claim in claims %}<li><a href="{% url 'expenses:claim' claim.pk %}">{{ claim.title }}</a> · {{ claim.total_amount|rupee }} · {{ claim.get_status_display }}</li>{% empty %}<li>No reimbursements.</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

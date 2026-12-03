@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% if config %}
+<form class="form-card" method="post">{% csrf_token %}
+  <label>Fiscal year <input class="input" name="fiscal_year" value="{{ config.fiscal_year }}"></label>
+  <label>PF % <input class="input" name="pf_employee_percent" value="{{ config.pf_employee_percent }}"></label>
+  <label>PF wage ceiling <input class="input" name="pf_wage_ceiling" value="{{ config.pf_wage_ceiling }}"></label>
+  <label>Standard deduction <input class="input" name="standard_deduction" value="{{ config.standard_deduction }}"></label>
+  <button class="btn" type="submit">Save statutory figures</button>
+</form>
+{% endif %}
+<h3 class="serif">Pay groups</h3>
+<ul class="list">{% for group in groups %}<li>{{ group.name }} · {{ group.state_for_pt }}</li>{% endfor %}</ul>
+{% endblock %}

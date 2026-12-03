@@ -1,0 +1,8 @@
+<form method="post" class="decide">
+  {% csrf_token %}
+  <input type="hidden" name="op" value="decide">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <input type="hidden" name="pk" value="{{ pk }}">
+  <button class="icon ok" name="action" value="approve" title="Approve">✓</button>
+  <button class="icon no" name="action" value="reject" title="Reject">✕</button>
+</form>

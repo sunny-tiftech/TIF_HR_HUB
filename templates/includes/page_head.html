@@ -1,0 +1,17 @@
+<div class="page-head">
+  <div>
+    {% if crumbs %}<div class="crumbs">{% for crumb in crumbs %}{% if not forloop.first %} / {% endif %}{{ crumb }}{% endfor %}</div>{% endif %}
+    <h1>{{ page_title }}</h1>
+    {% if intro %}<p class="lede">{{ intro }}</p>{% endif %}
+  </div>
+  {% if header_actions %}
+    <div class="actions">
+      {% for action in header_actions %}<a class="btn" href="{{ action.href }}">{{ action.label }}</a>{% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% if tabs %}
+  <nav class="tabs{% if tab_menu %} has-menu{% endif %}" aria-label="Sections">
+    {% for tab in tabs %}<a href="{{ tab.href }}" class="{% if tab.active %}is-active{% endif %}">{{ tab.label }}</a>{% endfor %}
+  </nav>
+{% endif %}

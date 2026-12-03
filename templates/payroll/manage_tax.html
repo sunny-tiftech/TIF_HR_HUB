@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% if tab != "declaration" %}{% include "payroll/who.html" %}{% endif %}
+<nav class="subtabs">
+  {% for item in tax_tabs %}<a href="{{ item.href }}" class="{% if item.active %}is-active{% endif %}">{{ item.label }}</a>{% endfor %}
+</nav>
+
+{% if tab == "declaration" %}
+{% include "payroll/declaration.html" %}
+
+{% elif tab == "previous" %}
+<div class="table-actions">
+  <form method="get" class="pay-year">
+    <input type="hidden" name="tab" value="previous">
+    {% if keep %}<input type="hidden" name="employee" value="{{ person.employee_code }}">{% endif %}
+    <select class="input" name="fy" onchange="this.form.submit()">
+      {% for value in fiscal_years %}<option {% if value == fiscal %}selected{% endif %}>{{ value }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+<h2>Previous employment details</h2>
+<p class="muted">Use this when someone joins during the financial year and tax must include income from the previous employer.</p>
+<p class="info-banner">Enter the monthly figures and save. Months you leave blank stay at zero.</p>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="op" value="previous">
+  <input type="hidden" name="employee" value="{{ person.employee_code }}">
+  <input type="hidden" name="fy" value="{{ fiscal }}">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Month</th><th>Gross</th><th>Basic</th><th>HRA</th><th>Employee PF</th><th>ESI</th><th>Professional tax</th><th>Income tax</th></tr></thead>
+      <tbody>
+        {% for item in income_rows %}
+        <tr>
+          <td>{{ item.slot.label }}</td>
+          <td><input class="input pay-mini" name="gross-{{ item.slot.month }}" value="{% if item.row %}{{ item.row.gross }}{% else %}0{% endif %}"></td>
+          <td><input class="input pay-mini" name="basic-{{ item.slot.month }}" value="{% if item.row %}{{ item.row.basic }}{% else %}0{% endif %}"></td>
+          <td><input class="input pay-mini" name="hra-{{ item.slot.month }}" value="{% if item.row %}{{ item.row.hra }}{% else %}0{% endif %}"></td>
+          <td><input class="input pay-mini" name="employee_pf-{{ item.slot.month }}" value="{% if item.row %}{{ item.row.employee_pf }}{% else %}0{% endif %}"></td>
+          <td><input class="input pay-mini" name="esi-{{ item.slot.month }}" value="{% if item.row %}{{ item.row.esi }}{% else %}0{% endif %}"></td>
+          <td><input class="input pay-mini" name="professional_tax-{{ item.slot.month }}" value="{% if item.row %}{{ item.row.professional_tax }}{% else %}0{% endif %}"></td>
+          <td><input class="input pay-mini" name="income_tax-{{ item.slot.month }}" value="{% if item.row %}{{ item.row.income_tax }}{% else %}0{% endif %}"></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <button class="btn" type="submit">Save previous income</button>
+</form>
+
+{% else %}
+<h2>Forms</h2>
+<p class="muted">A mock Form 16 is generated on 1 May for the financial year that just ended. Payroll can upload the signed original from this panel.</p>
+<div class="pay-split">
+  {% for item in forms %}
+  <article class="card">
+    <div class="pay-revision pay-inline">
+      <div>
+        <h2>Form 16 · {{ item.label }}</h2>
+        <p>Summary of salary, deductions, and tax for the year.</p>
+        {% if not item.mock %}<p class="muted">Mock Form 16 has not been released. It opens on 1 May after this year ends.</p>{% endif %}
+      </div>
+      {% if item.mock %}
+        <a class="btn" href="{% url 'payroll:form16_sheet' item.label %}{% if keep %}?employee={{ person.employee_code }}{% endif %}">View mock Form 16</a>
+      {% endif %}
+    </div>
+    {% if item.file %}
+      <p><a href="{{ item.file }}">Download original Form 16</a></p>
+    {% else %}
+      <p class="muted">Original Form 16 has not been uploaded.</p>
+    {% endif %}
+    {% if panel %}
+    <form method="post" enctype="multipart/form-data" class="pay-panel">
+      {% csrf_token %}
+      <input type="hidden" name="op" value="upload-form16">
+      <input type="hidden" name="employee" value="{{ person.employee_code }}">
+      <input type="hidden" name="fy" value="{{ item.label }}">
+      <label>Upload original <input class="input" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" required></label>
+      <div class="pay-actions"><button class="btn btn-ghost" type="submit">Upload original</button></div>
+    </form>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

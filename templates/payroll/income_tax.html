@@ -1,0 +1,165 @@
+{% load hrms %}
+<div class="pay-page itx">
+  <div class="decl-head">
+    <div>
+      <h2>Income tax computation</h2>
+      <p class="muted">Breakup of salary, deductions, and declarations, and the tax deducted each month.</p>
+    </div>
+    <form method="get" class="decl-head-filters">
+      <input type="hidden" name="tab" value="income-tax">
+      {% if keep %}<input type="hidden" name="employee" value="{{ person.employee_code }}">{% endif %}
+      <label>Year
+        <select class="input" name="fy" onchange="this.form.submit()">
+          {% for value in fiscal_years %}<option value="{{ value }}" {% if value == fiscal %}selected{% endif %}>Apr {{ value|slice:":4" }} – Mar 20{{ value|slice:"5:" }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
+    </form>
+  </div>
+
+  <div class="itx-note">
+    <strong>Important</strong>
+    <ul>
+      <li>Tax uses the declared investment amounts, including amounts that are still awaiting proof.</li>
+      <li>Income and tax are computed under the new tax regime. Provident fund is not deducted.</li>
+    </ul>
+  </div>
+
+  <div class="itx-metrics">
+    <article><span>Net taxable income</span><strong>{{ tax.taxable|rupee }}</strong></article>
+    <article><span>Gross income tax</span><strong>{{ tax.computation.gross_tax|rupee }}</strong></article>
+    <article><span>Health and education cess</span><strong>{{ tax.computation.cess|rupee }}</strong></article>
+    <article><span>Net income tax payable</span><strong>{{ tax.tax|rupee }}</strong></article>
+    <article><span>Tax paid till now</span><strong>{{ tax.paid|rupee }}</strong></article>
+    <article><span>Remaining tax to be paid</span><strong>{{ tax.remaining|rupee }}</strong></article>
+  </div>
+
+  <section class="card itx-block">
+    <h2><em>A</em> Gross earnings from employment</h2>
+    <ul class="itx-legend">
+      <li class="previous">Income from previous employer</li>
+      <li class="current">Income from current employer</li>
+      <li class="projected">Projected salary</li>
+    </ul>
+    <div class="table-wrap">
+      <table class="month-grid itx-earn">
+        <thead>
+          <tr>
+            <th>Salary breakup</th>
+            <th>Total</th>
+            {% for item in tax.earnings.months %}<th>{{ item.label|slice:":3" }} {{ item.year|stringformat:"d"|slice:"-2:" }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in tax.earnings.rows %}
+          <tr class="{% if row.total_row %}is-total{% endif %}">
+            <td>{{ row.name }}</td>
+            <td>{{ row.total|rupee }}</td>
+            {% for cell in row.cells %}<td class="{{ cell.kind }}">{{ cell.amount|rupee }}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card itx-block">
+    <h2><em>B</em> Taxable income from all heads</h2>
+    <h3>Income from salaries</h3>
+    <div class="table-wrap">
+      <table class="itx-lines">
+        <tbody>
+          <tr><td>Total salary received</td><td>{{ tax.salary_received|rupee }}</td></tr>
+          <tr class="is-total"><td>Total</td><td>{{ tax.salary_received|rupee }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Less: standard deduction</h3>
+    <div class="table-wrap">
+      <table class="itx-lines">
+        <tbody>
+          <tr><td>Standard deduction</td><td>{{ tax.standard_deduction|rupee }}</td></tr>
+          <tr><td>Accepted investment declarations</td><td>{{ tax.declared_deduction|rupee }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-wrap">
+      <table class="itx-lines">
+        <tbody>
+          <tr><td>Taxable amount under head “Salaries”</td><td>{{ tax.salary_taxable|rupee }}</td></tr>
+          {% if tax.other_income %}<tr><td>Income from other sources</td><td>{{ tax.other_income|rupee }}</td></tr>{% endif %}
+          <tr><td>Total gross from all heads</td><td>{{ tax.taxable|rupee }}</td></tr>
+          <tr class="is-total"><td>Net taxable income</td><td>{{ tax.taxable|rupee }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card itx-block">
+    <h2><em>C</em> Tax calculation</h2>
+    <div class="table-wrap">
+      <table class="itx-lines">
+        <thead><tr><th>Taxable income slabs</th><th>Tax amount</th></tr></thead>
+        <tbody>
+          {% for band in tax.computation.bands %}
+          <tr><td>{{ band.label }}</td><td>{{ band.amount|rupee }}</td></tr>
+          {% endfor %}
+          <tr class="is-total"><td>Gross income tax</td><td>{{ tax.computation.gross_tax|rupee }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Surcharge and cess</h3>
+    <div class="table-wrap">
+      <table class="itx-lines">
+        <tbody>
+          <tr><td>Health and education cess, {{ tax.computation.cess_rate }}% of gross income tax</td><td>{{ tax.computation.cess|rupee }}</td></tr>
+          <tr class="is-total"><td>Total surcharge and cess</td><td>{{ tax.computation.cess|rupee }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Net income tax payable</h3>
+    <div class="table-wrap">
+      <table class="itx-lines">
+        <tbody>
+          <tr><td>Gross income tax + cess</td><td>{{ tax.tax|rupee }}</td></tr>
+          <tr class="is-total"><td>Net tax payable</td><td>{{ tax.tax|rupee }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card itx-block">
+    <h2><em>D</em> Cumulative tax deduction</h2>
+    <div class="table-wrap">
+      <table class="itx-lines">
+        <tbody>
+          <tr><td>Tax paid till now</td><td>{{ tax.paid|rupee }}</td></tr>
+          <tr><td>Remaining tax to be paid</td><td>{{ tax.remaining|rupee }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Month-on-month tax deduction</h3>
+    <div class="table-wrap">
+      <table class="month-grid">
+        <thead>
+          <tr>
+            <th>Month</th>
+            {% for item in tax.months %}<th>{{ item.label|slice:":3" }} {{ item.year }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Monthly total tax</td>
+            {% for item in tax.months %}
+            <td class="{% if item.amount %}current{% else %}projected{% endif %}">{% if item.amount %}{{ item.amount|rupee }}{% else %}—{% endif %}</td>
+            {% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="itx-legend">
+      <li class="current">Tax for months already reached</li>
+      <li class="projected">Projected income tax</li>
+    </ul>
+  </section>
+</div>

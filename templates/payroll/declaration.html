@@ -1,0 +1,319 @@
+{% load hrms %}
+<div class="pay-page">
+  <div class="decl-head">
+    <h2>Declaration</h2>
+    <form method="get" class="decl-head-filters">
+      <input type="hidden" name="tab" value="declaration">
+      <input type="hidden" name="group" value="{{ group }}">
+      {% if panel %}
+      <label>Employee
+        <select class="input" name="employee" onchange="this.form.submit()">
+          {% for item in people %}
+          <option value="{{ item.employee_code }}" {% if item.pk == person.pk %}selected{% endif %}>{{ item.full_name }} · {{ item.employee_code }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <label>Year
+        <select class="input" name="fy" onchange="this.form.submit()">
+          {% for value in fiscal_years %}<option value="{{ value }}" {% if value == fiscal %}selected{% endif %}>{{ value }}</option>{% endfor %}
+        </select>
+      </label>
+    </form>
+  </div>
+  <p class="info-banner">Income and tax use the new tax regime. Accepted investment declarations are deducted from annual income along with the standard deduction, and the tax payable updates from that figure.</p>
+  <div class="pay-split">
+    <article class="card decl-window">
+      <header>
+        <h2>Investment declaration</h2>
+        {% if investment_open %}<span class="pill pill-good">Open</span>{% else %}<span class="pill">Closed</span>{% endif %}
+      </header>
+      <p><span>Current window</span> Till {{ investment_until|pretty_date }}</p>
+      <p><span>Monthly window</span> 1st to 22nd of every month till {{ investment_until|pretty_date }}</p>
+    </article>
+    <article class="card decl-window">
+      <header>
+        <h2>Proof submission</h2>
+        {% if proof_open %}<span class="pill pill-good">Open</span>{% else %}<span class="pill">Closed</span>{% endif %}
+      </header>
+      <p><span>Current window</span> Till {{ proof_until|pretty_date }}</p>
+    </article>
+  </div>
+  <div class="pay-stats">
+    <article><span>Net taxable income</span><strong>{{ tax.taxable|rupee }}</strong><small>{{ tax.gross|rupee }} − {{ tax.standard_deduction|rupee }} standard deduction − {{ tax.declared_deduction|rupee }} accepted declarations</small></article>
+    <article><span>Total tax payable</span><strong>{{ tax.tax|rupee }}</strong></article>
+    <article><span>Tax already paid</span><strong>{{ tax.paid|rupee }}</strong></article>
+  </div>
+  <nav class="subtabs decl-tabs">
+    {% for item in decl_tabs %}<a href="{{ item.href }}" class="{% if item.active %}is-active{% endif %}">{{ item.label }}</a>{% endfor %}
+  </nav>
+
+  {% if group == "summary" %}
+  <section>
+    <h2>My declarations</h2>
+    <p class="muted">Declarations saved for {{ fiscal }}.</p>
+    {% if not active_section and tax.sections.0.count == 0 and tax.sections.1.count == 0 and tax.sections.2.count == 0 and tax.sections.3.count == 0 and tax.sections.4.count == 0 %}
+    <p class="info-banner">You have not added any declarations in this financial year ({{ fiscal }}).</p>
+    {% endif %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Declarations</th><th>Number of declarations</th><th>Amount declared</th><th>Proof submitted</th><th>Amount rejected</th><th>Amount accepted</th></tr></thead>
+        <tbody>
+          {% for item in tax.sections %}
+          <tr>
+            <td><a href="?tab=declaration&amp;group={{ item.key }}&amp;fy={{ fiscal }}{{ keep }}">{{ item.label }}</a></td>
+            <td>{{ item.count }}</td>
+            <td>{{ item.declared|rupee }}</td>
+            <td>{{ item.proofs }}</td>
+            <td>{{ item.rejected|rupee }}</td>
+            <td>{{ item.accepted|rupee }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card decl-month">
+    <h2>Monthly tax deduction details</h2>
+    <p class="muted">Deductions follow the declared amount. Future months stay blank until they arrive.</p>
+    <div class="decl-stats">
+      <div><span>Total tax payable</span><strong>{{ tax.tax|rupee }}</strong></div>
+      <div><span>Tax paid till now</span><strong>{{ tax.paid|rupee }}</strong></div>
+      <div><span>Remaining tax amount</span><strong>{{ tax.remaining|rupee }}</strong></div>
+    </div>
+    <div class="table-wrap">
+      <table class="month-grid">
+        <thead>
+          <tr>
+            <th>Month</th>
+            {% for item in tax.months %}<th>{{ item.label|slice:":3" }} {{ item.year }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Monthly total tax</td>
+            {% for item in tax.months %}<td>{% if item.amount %}{{ item.amount|rupee }}{% else %}—{% endif %}</td>{% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% elif group == "allowance" %}
+  <section class="decl-block">
+    <h2>Tax saving allowances</h2>
+    <p class="muted">These allowances reduce taxable income only when a claim is submitted against them.</p>
+    <div class="decl-stats">
+      <div><span>Amount declared</span><strong>₹0.00</strong></div>
+      <div><span>Auto approved amount</span><strong>₹0.00</strong></div>
+      <div><span>Amount accepted</span><strong>₹0.00</strong></div>
+      <div><span>Amount rejected</span><strong>₹0.00</strong></div>
+    </div>
+    <p class="note-warn">Tax exempted values are based on the amount allocated in the salary structure. Income tax shows the tax calculated on the current salary.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Section</th><th>Deduction name</th><th>Max exemption limit</th><th>Declaration</th><th>Proof</th><th>Status</th></tr></thead>
+        <tbody><tr><td class="empty" colspan="6">No records found</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  {% elif group == "house" %}
+  <div class="house-layout">
+    <section class="stack">
+      <div>
+        <h2>House property</h2>
+        <p class="muted">Declare rented and owned residences for {{ fiscal }}.</p>
+      </div>
+      <article class="card">
+        <h2>I live in a rented residence</h2>
+        {% for row in rented_homes %}
+        <p><strong>{{ row.address_line }}</strong>{% if row.city %}, {{ row.city }}{% endif %}<br>{{ row.annual_amount|rupee }} a year{% if row.holder_name %} · {{ row.holder_name }}{% endif %}</p>
+        <form method="post" class="pay-actions">{% csrf_token %}<input type="hidden" name="op" value="house-delete"><input type="hidden" name="group" value="house"><input type="hidden" name="fy" value="{{ fiscal }}"><input type="hidden" name="pk" value="{{ row.pk }}"><button class="btn btn-ghost" type="submit">Remove</button></form>
+        {% empty %}<p class="decl-empty">There are no rental details available.</p>{% endfor %}
+        {% if investment_open %}<label class="btn btn-ghost" for="open-rent">+ Add rented residence</label>{% endif %}
+      </article>
+      <article class="card">
+        <h2>I own residence</h2>
+        {% for row in owned_homes %}
+        <p><strong>{{ row.address_line }}</strong>{% if row.city %}, {{ row.city }}{% endif %}<br>{{ row.annual_amount|rupee }} interest a year{% if row.holder_name %} · {{ row.holder_name }}{% endif %}</p>
+        <form method="post" class="pay-actions">{% csrf_token %}<input type="hidden" name="op" value="house-delete"><input type="hidden" name="group" value="house"><input type="hidden" name="fy" value="{{ fiscal }}"><input type="hidden" name="pk" value="{{ row.pk }}"><button class="btn btn-ghost" type="submit">Remove</button></form>
+        {% empty %}<p class="decl-empty">There are no own residence details available.</p>{% endfor %}
+        {% if investment_open %}<label class="btn btn-ghost" for="open-own">+ Add own residence</label>{% endif %}
+      </article>
+    </section>
+    <aside class="card">
+      <h2>House property declaration</h2>
+      <ul class="decl-help">
+        <li>You can add more than one rented or owned property for this financial year.</li>
+        <li>For rented property, if the total rent is more than ₹1,00,000, keep the owner PAN with the declaration.</li>
+        <li>Own-residence interest is the amount eligible under section 24.</li>
+      </ul>
+    </aside>
+  </div>
+  {% if investment_open %}
+  <div class="decl-screen">
+    <input class="hide" type="checkbox" id="open-rent">
+    <label class="drawer-mask" for="open-rent"></label>
+    <form class="team-drawer decl-drawer" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="op" value="house">
+      <input type="hidden" name="group" value="house">
+      <input type="hidden" name="fy" value="{{ fiscal }}">
+      <input type="hidden" name="kind" value="rented">
+      <header><strong>Add rented residence</strong><label for="open-rent">×</label></header>
+      <div class="drawer-pad">
+        <label>Address <input class="input" name="address" required></label>
+        <label>City <input class="input" name="city"></label>
+        <label>Annual rent <input class="input" name="amount" required></label>
+        <label>Owner name <input class="input" name="holder"></label>
+      </div>
+      <footer><label class="btn btn-ghost" for="open-rent">Cancel</label><button class="btn">Save</button></footer>
+    </form>
+  </div>
+  <div class="decl-screen">
+    <input class="hide" type="checkbox" id="open-own">
+    <label class="drawer-mask" for="open-own"></label>
+    <form class="team-drawer decl-drawer" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="op" value="house">
+      <input type="hidden" name="group" value="house">
+      <input type="hidden" name="fy" value="{{ fiscal }}">
+      <input type="hidden" name="kind" value="owned">
+      <header><strong>Add own residence</strong><label for="open-own">×</label></header>
+      <div class="drawer-pad">
+        <label>Address <input class="input" name="address" required></label>
+        <label>City <input class="input" name="city"></label>
+        <label>Annual interest <input class="input" name="amount" required></label>
+        <label>Lender name <input class="input" name="holder"></label>
+      </div>
+      <footer><label class="btn btn-ghost" for="open-own">Cancel</label><button class="btn">Save</button></footer>
+    </form>
+  </div>
+  {% endif %}
+
+  {% elif group == "income" %}
+  <section>
+    <h2>Income &amp; TDS/TCS from other sources</h2>
+    <p class="muted">Income that is not taxed under any other head.</p>
+    {% if investment_open %}<label class="btn btn-ghost" for="open-income">+ Add income &amp; TDS/TCS from other sources</label>{% endif %}
+    {% if incomes %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Particulars</th><th>Amount</th><th>TDS</th><th></th></tr></thead>
+        <tbody>
+          {% for row in incomes %}
+          <tr>
+            <td>{{ row.particulars }}</td>
+            <td>{{ row.amount|rupee }}</td>
+            <td>{{ row.tds_amount|rupee }}</td>
+            <td class="actions">
+              <form method="post">{% csrf_token %}<input type="hidden" name="op" value="income-delete"><input type="hidden" name="group" value="income"><input type="hidden" name="fy" value="{{ fiscal }}"><input type="hidden" name="pk" value="{{ row.pk }}"><button class="btn btn-ghost" type="submit">Remove</button></form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+  {% if investment_open %}
+  <div class="decl-screen">
+    <input class="hide" type="checkbox" id="open-income">
+    <label class="drawer-mask" for="open-income"></label>
+    <form class="team-drawer decl-drawer" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="op" value="income">
+      <input type="hidden" name="group" value="income">
+      <input type="hidden" name="fy" value="{{ fiscal }}">
+      <header><strong>Add other income</strong><label for="open-income">×</label></header>
+      <div class="drawer-pad">
+        <label>Particulars <input class="input" name="particulars" required></label>
+        <label>Amount <input class="input" name="amount" required></label>
+        <label>TDS <input class="input" name="tds" value="0"></label>
+      </div>
+      <footer><label class="btn btn-ghost" for="open-income">Cancel</label><button class="btn">Save</button></footer>
+    </form>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <section class="decl-block">
+    <h2>{% if group == "80c" %}1.5 Lac deductions{% else %}Other deductions{% endif %}</h2>
+    <p class="muted">{% if group == "80c" %}The aggregate of section 80C deductions.{% else %}Other deductions under chapter VI-A.{% endif %}</p>
+    <div class="decl-stats">
+      {% if group_limit %}<div><span>Max limit</span><strong>{{ group_limit|rupee }}</strong></div>{% endif %}
+      <div><span>Amount declared</span><strong>{% if active_section %}{{ active_section.declared|rupee }}{% else %}₹0.00{% endif %}</strong></div>
+      <div><span>Amount accepted</span><strong>{% if active_section %}{{ active_section.accepted|rupee }}{% else %}₹0.00{% endif %}</strong></div>
+      <div><span>Amount rejected</span><strong>{% if active_section %}{{ active_section.rejected|rupee }}{% else %}₹0.00{% endif %}</strong></div>
+    </div>
+    <form method="get" class="decl-filters">
+      <input type="hidden" name="tab" value="declaration">
+      <input type="hidden" name="group" value="{{ group }}">
+      <input type="hidden" name="fy" value="{{ fiscal }}">
+      {% if keep %}<input type="hidden" name="employee" value="{{ person.employee_code }}">{% endif %}
+      <label>Status
+        <select class="input" name="status" onchange="this.form.submit()">
+          <option value="">All</option>
+          <option value="declared" {% if status == "declared" %}selected{% endif %}>Declared</option>
+          <option value="pending" {% if status == "pending" %}selected{% endif %}>Not declared</option>
+        </select>
+      </label>
+      <label>Search <input class="input" name="q" value="{{ query }}" placeholder="Search"></label>
+      <button class="btn btn-ghost" type="submit">Search</button>
+    </form>
+    <div class="table-wrap">
+      <table class="decl-table">
+        <thead>
+          <tr>
+            <th>Section</th><th>Deduction name</th>
+            {% if group == "other" %}<th>Max limit</th>{% endif %}
+            <th>Declaration</th><th>Proof</th><th>Status</th><th class="actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in decl_lines %}
+          <tr>
+            <td>{{ line.section }}</td>
+            <td>{{ line.name }}</td>
+            {% if group == "other" %}<td>{% if line.limit %}{{ line.limit|rupee }}{% else %}No limit{% endif %}</td>{% endif %}
+            <td>{% if line.amount %}{{ line.amount|rupee }}{% else %}Not declared{% endif %}</td>
+            <td>{% if line.proofs %}Submitted{% else %}No proof{% endif %}</td>
+            <td>{% if line.auto %}Auto accepted{% elif line.amount %}Declared{% else %}Not declared{% endif %}</td>
+            <td class="actions">
+              {% if investment_open and not line.auto %}
+              <label class="btn btn-ghost" for="decl-{{ line.code }}">Declare</label>
+              {% else %}<span class="muted">Locked</span>{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td class="empty" colspan="7">No records found</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% if investment_open %}
+    {% for line in decl_lines %}{% if not line.auto %}
+    <div class="decl-screen">
+      <input class="hide" type="checkbox" id="decl-{{ line.code }}">
+      <label class="drawer-mask" for="decl-{{ line.code }}"></label>
+      <form class="team-drawer decl-drawer" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="op" value="declare">
+        <input type="hidden" name="group" value="{{ group }}">
+        <input type="hidden" name="fy" value="{{ fiscal }}">
+        <input type="hidden" name="section" value="{{ line.code }}">
+        <header><strong>{{ line.name }}</strong><label for="decl-{{ line.code }}">×</label></header>
+        <div class="drawer-pad">
+          <p class="muted">{{ line.section }}{% if line.limit %} · limit {{ line.limit|rupee }}{% endif %}</p>
+          <label>Amount declared <input class="input" name="amount" value="{% if line.amount %}{{ line.amount }}{% endif %}" required></label>
+          <label class="check"><input type="checkbox" name="proof" value="yes" {% if line.proofs %}checked{% endif %}> Proof submitted</label>
+        </div>
+        <footer><label class="btn btn-ghost" for="decl-{{ line.code }}">Cancel</label><button class="btn">Save</button></footer>
+      </form>
+    </div>
+    {% endif %}{% endfor %}
+  {% endif %}
+  {% endif %}
+</div>

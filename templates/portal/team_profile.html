@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+
+{% if tab == "past" %}
+  <section class="profile-head">
+    <h2>Past Profile Changes</h2>
+    <p class="muted">All past profile changes of your team will be listed here.</p>
+  </section>
+  {% if past %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Field</th><th>From</th><th>To</th><th>Status</th><th>Decided</th><th>Note</th></tr></thead>
+      <tbody>
+        {% for change in past %}
+        <tr>
+          <td>{{ change.employee.full_name }}<small>{{ change.employee.employee_code }}</small></td>
+          <td>{{ change.get_field_display }}</td>
+          <td>{{ change.old_label }}</td>
+          <td>{{ change.new_label }}</td>
+          <td>{{ change.get_status_display }}</td>
+          <td>{% if change.decided_at %}{{ change.decided_at|date:"d M Y" }}{% else %}—{% endif %}{% if change.approver %}<small>{{ change.approver.full_name }}</small>{% endif %}</td>
+          <td>{{ change.decision_note|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="profile-empty">No Past Profile Changes To Show</p>
+  {% endif %}
+{% else %}
+  <section class="profile-head">
+    <h2>Pending Profile Approvals</h2>
+    <p class="muted">All pending profile changes of your team will be listed here.</p>
+  </section>
+  {% if pending %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Field</th><th>Current</th><th>Requested</th><th>Requested on</th><th></th></tr></thead>
+      <tbody>
+        {% for change in pending %}
+        <tr>
+          <td>{{ change.employee.full_name }}<small>{{ change.employee.employee_code }}</small></td>
+          <td>{{ change.get_field_display }}</td>
+          <td>{{ change.old_label }}</td>
+          <td>{{ change.new_label }}</td>
+          <td>{{ change.created_at|date:"d M Y" }}</td>
+          <td>
+            <form method="post" class="decide">
+              {% csrf_token %}
+              <input type="hidden" name="request_id" value="{{ change.pk }}">
+              <input class="input" name="note" placeholder="Note">
+              <button class="btn" type="submit" name="action" value="approve">Approve</button>
+              <button class="btn btn-ghost" type="submit" name="action" value="reject">Reject</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="profile-empty">No Change Requests To Show</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

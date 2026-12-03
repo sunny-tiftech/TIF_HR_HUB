@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<div class="org-assets">
+
+{% if tab == "summary" %}
+<section class="asset-stats">
+  <article><span>Total assets</span><strong>{{ total }}</strong></article>
+  <article><span>Assets available</span><strong>{{ available }}</strong></article>
+  <article><span>Assets assigned</span><strong>{{ assigned_count }}</strong></article>
+  <article><span>Assets not available</span><strong>{{ unavailable }}</strong></article>
+</section>
+<section class="card">
+  <h2>Asset availability by condition</h2>
+  <div class="asset-chart">
+    {% for bar in bars %}
+    <div>
+      <span style="height: {% widthratio bar.total max_count 90 %}px">
+        {% if bar.excellent %}<i class="excellent" style="flex: {{ bar.excellent }}"></i>{% endif %}
+        {% if bar.good %}<i class="good" style="flex: {{ bar.good }}"></i>{% endif %}
+        {% if bar.poor %}<i class="poor" style="flex: {{ bar.poor }}"></i>{% endif %}
+      </span>
+      <small>{{ bar.name }}</small>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="asset-legend"><i class="excellent"></i> Excellent <i class="good"></i> Good <i class="poor"></i> Poor</p>
+</section>
+<section class="card">
+  <h2>Asset assignment by condition</h2>
+  <div class="asset-chart">
+    {% for bar in assigned_bars %}
+    <div>
+      <span style="height: {% widthratio bar.total assigned_max 90 %}px">
+        {% if bar.excellent %}<i class="excellent" style="flex: {{ bar.excellent }}"></i>{% endif %}
+        {% if bar.good %}<i class="good" style="flex: {{ bar.good }}"></i>{% endif %}
+        {% if bar.poor %}<i class="poor" style="flex: {{ bar.poor }}"></i>{% endif %}
+      </span>
+      <small>{{ bar.name }}</small>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+<section class="card">
+  <h2>Upcoming assets availability</h2>
+  <p class="profile-empty">No data to display.</p>
+</section>
+<form class="dir-filters" method="get">
+  <input type="hidden" name="tab" value="summary">
+  <select class="input" name="category" onchange="this.form.submit()"><option value="">Asset category</option>{% for item in categories %}<option value="{{ item.pk }}" {% if category_id == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
+  <select class="input" name="condition" onchange="this.form.submit()"><option value="">Condition</option>{% for value, label in conditions %}<option value="{{ value }}" {% if condition == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <input class="input grow" name="q" value="{{ query }}" placeholder="Search">
+</form>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Asset name</th><th>Category</th><th>Type</th><th>Condition</th><th>Employee</th><th>Department</th><th>Location</th></tr></thead>
+    <tbody>
+      {% for row in assignments %}
+      <tr>
+        <td>{{ row.asset.name }}<small>{{ row.asset.tag }}</small></td>
+        <td>{{ row.asset.category.name }}</td>
+        <td>{{ row.asset.asset_type.name|default:"—" }}</td>
+        <td>{{ row.asset.get_condition_display }}</td>
+        <td>{{ row.employee.full_name }}</td>
+        <td>{{ row.employee.department.name }}</td>
+        <td>{{ row.employee.location.city }}</td>
+      </tr>
+      {% empty %}<tr><td class="empty" colspan="7">No assigned assets.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif tab == "assigned" %}
+<h2>Assigned assets to employees</h2>
+<p class="muted">The following are the employees for whom assets have been assigned.</p>
+<form class="dir-filters" method="get">
+  <input type="hidden" name="tab" value="assigned">
+  <input class="input grow" name="q" value="{{ query }}" placeholder="Search">
+</form>
+<p class="dir-count">Total {{ holders|length }}</p>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Employee name</th><th>Department</th><th>Location</th><th>Employee status</th><th>Assets assigned</th></tr></thead>
+    <tbody>
+      {% for row in holders %}
+      <tr>
+        <td>{{ row.employee.full_name }}<small>{{ row.employee.employee_code }}</small></td>
+        <td>{{ row.employee.department.name }}</td>
+        <td>{{ row.employee.location.city }}</td>
+        <td>{{ row.employee.get_employment_status_display }}</td>
+        <td class="asset-chips">{% for item in row.assets %}<span>{{ item.asset.name }}<small>{{ item.asset.tag }}</small></span>{% endfor %}</td>
+      </tr>
+      {% empty %}<tr><td class="empty" colspan="5">No assets are assigned.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif tab == "requests" %}
+<nav class="subtabs">
+  <a href="?tab=requests&amp;state=pending" class="{% if request_state != 'closed' %}is-active{% endif %}">Pending requests</a>
+  <a href="?tab=requests&amp;state=closed" class="{% if request_state == 'closed' %}is-active{% endif %}">Closed requests</a>
+</nav>
+{% if request_state == "closed" %}
+  {% if closed_requests %}
+  <div class="table-wrap"><table><thead><tr><th>Employee</th><th>Category</th><th>Reason</th><th>Status</th></tr></thead><tbody>{% for item in closed_requests %}<tr><td>{{ item.employee.full_name }}</td><td>{{ item.category.name }}</td><td>{{ item.reason }}</td><td>{{ item.get_status_display }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}
+  <section class="perf-empty"><strong>No closed requests found</strong><p>Approved and rejected requests are displayed here.</p></section>
+  {% endif %}
+{% else %}
+  <div class="table-wrap">
+    <table class="requests">
+      <thead><tr><th>Asset</th><th>Requested by</th><th>Department</th><th>Location</th><th>Status</th><th class="request-cell"></th></tr></thead>
+      <tbody>
+        {% for item in pending_requests %}
+        <tr>
+          <td>{{ item.category.name }}</td>
+          <td>{{ item.employee.full_name }}<small>{{ item.employee.designation.name }}</small></td>
+          <td>{{ item.employee.department.name }}</td>
+          <td>{{ item.employee.location.city }}</td>
+          <td>Pending</td>
+          <td class="request-cell">
+            {% if manage %}
+            <div class="request-actions">
+              <form method="post" class="decide">
+                {% csrf_token %}
+                <input type="hidden" name="op" value="assign-request">
+                <input type="hidden" name="request" value="{{ item.pk }}">
+                <select class="input" name="asset">{% for asset in stock %}{% if asset.category_id == item.category_id %}<option value="{{ asset.pk }}">{{ asset.name }} · {{ asset.tag }}</option>{% endif %}{% endfor %}</select>
+                <button class="btn" type="submit">Assign</button>
+              </form>
+              <form method="post" class="decide">{% csrf_token %}<input type="hidden" name="op" value="reject-request"><input type="hidden" name="request" value="{{ item.pk }}"><button class="btn btn-ghost" type="submit">Reject</button></form>
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td class="empty" colspan="6">No pending requests.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+
+{% elif tab == "acknowledgement" %}
+<nav class="subtabs">
+  <a href="?tab=acknowledgement&amp;state=pending" class="{% if request.GET.state != 'done' %}is-active{% endif %}">Pending acknowledgements</a>
+  <a href="?tab=acknowledgement&amp;state=done" class="{% if request.GET.state == 'done' %}is-active{% endif %}">Completed acknowledgements</a>
+</nav>
+{% if request.GET.state == "done" %}
+  <h2>Completed acknowledgements</h2>
+  {% if done_acks %}
+  <div class="table-wrap"><table><thead><tr><th>Acknowledged on</th><th>Asset</th><th>Assigned to</th><th>Condition</th></tr></thead><tbody>{% for row in done_acks %}<tr><td>{{ row.acknowledged_on|date:"d M Y" }}</td><td>{{ row.asset.name }}</td><td>{{ row.employee.full_name }}</td><td>{{ row.asset.get_condition_display }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<section class="perf-empty"><strong>No acknowledgements found</strong><p>Assets that are acknowledged will be listed here.</p></section>{% endif %}
+{% else %}
+  <h2>Pending acknowledgements</h2>
+  <p class="muted">These are assigned assets yet to be acknowledged by employees.</p>
+  {% if pending_acks %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Asset</th><th>Assigned to</th><th>Since</th><th></th></tr></thead>
+      <tbody>
+        {% for row in pending_acks %}
+        <tr>
+          <td>{{ row.asset.name }}<small>{{ row.asset.tag }}</small></td>
+          <td>{{ row.employee.full_name }}</td>
+          <td>{{ row.assigned_on|date:"d M Y" }}</td>
+          <td>{% if manage %}<form method="post">{% csrf_token %}<input type="hidden" name="op" value="acknowledge"><input type="hidden" name="assignment" value="{{ row.pk }}"><button class="btn" type="submit">Mark acknowledged</button></form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<section class="perf-empty"><strong>No acknowledgements found</strong><p>Assets that are yet to be acknowledged will be listed here.</p></section>{% endif %}
+{% endif %}
+
+{% elif tab == "list" %}
+<div class="asset-list">
+  <aside>
+    {% for category in categories %}
+      <a class="{% if selected_category and category.pk == selected_category.pk %}is-on{% endif %}" href="?tab=list&amp;folder={{ category.pk }}">{{ category.name }}<small>{{ category.asset_count }}</small></a>
+    {% endfor %}
+  </aside>
+  <section>
+    <header>
+      <h2>{% if selected_category %}{{ selected_category.name }}{% else %}Assets{% endif %}</h2>
+      <div class="table-actions">
+        {% if selected_category %}<a class="btn btn-ghost" href="{% url 'people:asset_labels' %}?folder={{ selected_category.pk }}">Print QR labels</a>{% endif %}
+        {% if manage %}<label class="btn" for="open-asset">Add asset</label><label class="btn btn-ghost" for="open-import">Import</label>{% endif %}
+      </div>
+    </header>
+    <form class="dir-filters" method="get">
+      <input type="hidden" name="tab" value="list">
+      {% if selected_category %}<input type="hidden" name="folder" value="{{ selected_category.pk }}">{% endif %}
+      <select class="input" name="condition" onchange="this.form.submit()"><option value="">Condition</option>{% for value, label in conditions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+      <select class="input" name="status" onchange="this.form.submit()"><option value="">Status</option><option value="in_stock">Available</option><option value="assigned">Assigned</option><option value="unavailable">Not available</option></select>
+      <input class="input grow" name="q" value="{{ query }}" placeholder="Search">
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>QR</th><th>Asset name</th><th>Asset ID</th><th>Condition</th><th>Status</th><th>Assigned to</th><th></th></tr></thead>
+        <tbody>
+          {% for asset in assets %}
+            {% if not selected_category or asset.category_id == selected_category.pk %}
+            <tr>
+              <td><a class="asset-qr" href="{% url 'people:asset_labels' %}?tag={{ asset.tag }}" title="Print QR for {{ asset.tag }}">{{ asset.qr_svg }}</a></td>
+              <td>{{ asset.name }}</td>
+              <td>{{ asset.tag }}</td>
+              <td>{{ asset.get_condition_display }}</td>
+              <td>{{ asset.get_status_display }}</td>
+              <td>{% for row in assignments %}{% if row.asset_id == asset.pk %}{{ row.employee.full_name }}{% endif %}{% endfor %}</td>
+              <td>
+                {% if manage %}
+                <form method="post" class="decide">
+                  {% csrf_token %}
+                  <input type="hidden" name="op" value="condition">
+                  <input type="hidden" name="asset" value="{{ asset.pk }}">
+                  <select class="input" name="condition">{% for value, label in conditions %}<option value="{{ value }}" {% if asset.condition == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+                  <button class="btn btn-ghost" type="submit">Update</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% if manage %}
+<input class="hide" type="checkbox" id="open-asset">
+<input class="hide" type="checkbox" id="open-import">
+<label class="drawer-mask" for="open-asset"></label>
+<form class="team-drawer asset-add" method="post">
+  {% csrf_token %}
+  <input type="hidden" name="op" value="asset">
+  <header><strong>Add asset</strong><label for="open-asset">×</label></header>
+  <div class="drawer-pad">
+    <label>Name <input class="input" name="name" required></label>
+    <label>Asset ID <input class="input" name="tag" placeholder="Leave blank to use the ID series"></label>
+    <p class="muted">Saving creates a small QR code from this unique asset ID, ready to print and paste on the asset.</p>
+    <label>Category <select class="input" name="category">{% for item in categories %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}</select></label>
+    <label>Condition <select class="input" name="condition">{% for value, label in conditions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    <label>Location <select class="input" name="location"><option value="">Select</option>{% for item in locations %}<option value="{{ item.pk }}">{{ item.city }}</option>{% endfor %}</select></label>
+    <label>Serial <input class="input" name="serial"></label>
+  </div>
+  <footer><label class="btn btn-ghost" for="open-asset">Cancel</label><button class="btn" type="submit">Add</button></footer>
+</form>
+<form class="team-drawer asset-import" method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <input type="hidden" name="op" value="import">
+  <header><strong>Import assets</strong><label for="open-import">×</label></header>
+  <div class="drawer-pad">
+    <p>Columns: Asset ID, Name, Category, Type. A new category is created when the name is new. Asset ID must be unique.</p>
+    <label>Excel or CSV <input class="input" type="file" name="file" accept=".csv" required></label>
+  </div>
+  <footer><label class="btn btn-ghost" for="open-import">Cancel</label><button class="btn" type="submit">Upload</button></footer>
+</form>
+{% endif %}
+
+{% elif tab == "categories" %}
+<div class="asset-list">
+  <aside>
+    {% for category in categories %}
+      <a class="{% if selected_category and category.pk == selected_category.pk %}is-on{% endif %}" href="?tab=categories&amp;folder={{ category.pk }}">{{ category.name }}<small>{{ category.type_count }}</small></a>
+    {% endfor %}
+  </aside>
+  <section>
+    <header>
+      <div>
+        <h2>{% if selected_category %}{{ selected_category.name }}{% endif %}</h2>
+        <p class="muted">Asset types</p>
+      </div>
+    </header>
+    {% if manage %}<div class="table-actions"><label class="btn" for="open-category">+ Add asset category</label><label class="btn btn-ghost" for="open-type">+ Add asset type</label></div>{% endif %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name of asset type</th><th>Description</th><th>Assets count</th></tr></thead>
+        <tbody>
+          {% for item in types %}<tr><td>{{ item.name }}</td><td>{{ item.description|default:"—" }}</td><td>{{ item.asset_count }}</td></tr>{% empty %}<tr><td class="empty" colspan="3">No asset types in this category.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% if manage %}
+<input class="hide" type="checkbox" id="open-category">
+<input class="hide" type="checkbox" id="open-type">
+<label class="drawer-mask" for="open-category"></label>
+<form class="team-drawer asset-add" method="post">{% csrf_token %}<input type="hidden" name="op" value="category"><header><strong>Add asset category</strong><label for="open-category">×</label></header><div class="drawer-pad"><label>Name <input class="input" name="name" required></label></div><footer><label class="btn btn-ghost" for="open-category">Cancel</label><button class="btn">Add</button></footer></form>
+<form class="team-drawer asset-import" method="post">{% csrf_token %}<input type="hidden" name="op" value="type"><header><strong>Add asset type</strong><label for="open-type">×</label></header><div class="drawer-pad"><label>Category <select class="input" name="category">{% for item in categories %}<option value="{{ item.pk }}" {% if selected_category and item.pk == selected_category.pk %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label><label>Name <input class="input" name="name" required placeholder="Ex: Laptop, Mobile phone"></label><label>Description <textarea class="input" name="description" rows="3"></textarea></label></div><footer><label class="btn btn-ghost" for="open-type">Cancel</label><button class="btn">Add asset type</button></footer></form>
+{% endif %}
+
+{% elif tab == "reports" %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Category</th><th>Total</th><th>Available</th><th>Assigned</th></tr></thead>
+    <tbody>{% for row in report_rows %}<tr><td>{{ row.name }}</td><td>{{ row.total }}</td><td>{{ row.available }}</td><td>{{ row.assigned }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+
+{% else %}
+<nav class="subtabs">{% for item in setting_tabs %}<a href="{{ item.href }}" class="{% if item.active %}is-active{% endif %}">{{ item.label }}</a>{% endfor %}</nav>
+{% if setting == "unavailable" %}
+  <h2>Possible reasons for an asset to be not available</h2>
+  <p class="muted">An asset might not be available because it is lost, damaged, under repair, or sold.</p>
+  {% if manage %}<div class="table-actions"><label class="btn" for="open-reason">+ Add reason</label></div>{% endif %}
+  <div class="table-wrap"><table><thead><tr><th>Reason</th><th>Description</th></tr></thead><tbody>{% for item in reasons %}<tr><td>{{ item.name }}</td><td>{{ item.description }}</td></tr>{% endfor %}</tbody></table></div>
+  {% if manage %}<input class="hide" type="checkbox" id="open-reason"><label class="drawer-mask" for="open-reason"></label><form class="team-drawer asset-add" method="post">{% csrf_token %}<input type="hidden" name="op" value="reason"><header><strong>Add reason</strong><label for="open-reason">×</label></header><div class="drawer-pad"><label>Name <input class="input" name="name" required placeholder="Ex: Lost, Damaged"></label><label>Description <textarea class="input" name="description" rows="3"></textarea></label></div><footer><label class="btn btn-ghost" for="open-reason">Cancel</label><button class="btn">Add</button></footer></form>{% endif %}
+{% elif setting == "conditions" %}
+  <h2>Custom conditions</h2>
+  {% if manage %}<div class="table-actions"><label class="btn" for="open-condition">+ Add condition</label></div>{% endif %}
+  <div class="table-wrap"><table><thead><tr><th>Condition</th><th>Description</th></tr></thead><tbody>{% for item in condition_options %}<tr><td>{{ item.name }}</td><td>{{ item.description }}</td></tr>{% endfor %}</tbody></table></div>
+  {% if manage %}<input class="hide" type="checkbox" id="open-condition"><label class="drawer-mask" for="open-condition"></label><form class="team-drawer asset-add" method="post">{% csrf_token %}<input type="hidden" name="op" value="condition-option"><header><strong>Add condition</strong><label for="open-condition">×</label></header><div class="drawer-pad"><label>Name <input class="input" name="name" required placeholder="Ex: Good, Poor"></label><label>Description <textarea class="input" name="description" rows="3"></textarea></label></div><footer><label class="btn btn-ghost" for="open-condition">Cancel</label><button class="btn">Add</button></footer></form>{% endif %}
+{% elif setting == "request-settings" %}
+  <h2>Asset request settings</h2>
+  <p class="muted">Asset types marked as requestable can be asked for by employees.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Asset type</th><th>Category</th><th>Allowed</th></tr></thead>
+      <tbody>
+        {% for category in categories %}{% for item in category.types.all %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{{ category.name }}</td>
+          <td>{% if manage %}<form method="post">{% csrf_token %}<input type="hidden" name="op" value="requestable"><input type="hidden" name="asset_type" value="{{ item.pk }}"><button class="btn btn-ghost" name="allowed" value="{% if item.requestable %}no{% else %}yes{% endif %}">{% if item.requestable %}Allowed{% else %}Not allowed{% endif %}</button></form>{% else %}{% if item.requestable %}Allowed{% else %}Not allowed{% endif %}{% endif %}</td>
+        </tr>
+        {% endfor %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <h2>Asset ID series</h2>
+  <p class="muted">New assets with a blank ID use the active series.</p>
+  {% if manage %}<div class="table-actions"><label class="btn" for="open-series">+ Add asset ID series</label></div>{% endif %}
+  <div class="table-wrap"><table><thead><tr><th>Series title</th><th>Prefix</th><th>Suffix</th><th>Next number</th><th>Preview</th><th>Status</th></tr></thead><tbody>{% for item in series %}<tr><td>{{ item.title }}</td><td>{{ item.prefix }}</td><td>{{ item.suffix|default:"—" }}</td><td>{{ item.next_number }}</td><td>{{ item.preview }}</td><td>{% if item.is_active %}Active{% else %}Inactive{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% if manage %}<input class="hide" type="checkbox" id="open-series"><label class="drawer-mask" for="open-series"></label><form class="team-drawer asset-add" method="post">{% csrf_token %}<input type="hidden" name="op" value="series"><header><strong>Add asset ID series</strong><label for="open-series">×</label></header><div class="drawer-pad"><label>Series title <input class="input" name="title" required></label><label>Prefix <input class="input" name="prefix"></label><label>Digits <input class="input" name="digits" value="4"></label><label>Suffix <input class="input" name="suffix"></label><label>Next number <input class="input" name="next_number" value="1"></label><label class="check"><input type="checkbox" name="is_active" checked> Enable series</label></div><footer><label class="btn btn-ghost" for="open-series">Cancel</label><button class="btn">Save</button></footer></form>{% endif %}
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

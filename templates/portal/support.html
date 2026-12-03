@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<section class="card">
+  <h2>Escalation matrix</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Level</th><th>Description</th></tr></thead>
+      <tbody>
+        {% for level, text in rows %}
+          <tr><td>{{ level }}</td><td>{{ text }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<p>{{ claim.employee.full_name }} · {{ claim.get_status_display }} · {{ claim.submitted_on|pretty_date }} · {{ claim.total_amount|rupee }}</p>
+<ul class="list">{% for item in claim.items.all %}<li>{{ item.category.name }} · {{ item.merchant }} · {{ item.spent_on|pretty_date }} · {{ item.amount|rupee }}</li>{% endfor %}</ul>
+{% endblock %}

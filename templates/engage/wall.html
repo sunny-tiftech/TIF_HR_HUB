@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+{% include "includes/composer.html" with prefix="wall" next=request.get_full_path %}
+<div class="feed-list wall-page">
+  {% include "includes/feed.html" %}
+</div>
+{% endblock %}

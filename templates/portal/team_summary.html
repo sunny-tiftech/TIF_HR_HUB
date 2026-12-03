@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<nav class="tabs" aria-label="Team group">
+  <a href="?view=reports" class="{% if view == 'reports' %}is-active{% endif %}">Direct Reports</a>
+  <a href="?view=peers" class="{% if view == 'peers' %}is-active{% endif %}">Peers</a>
+</nav>
+
+<section class="team-top">
+  <article class="card">
+    <h2>Who is on leave today</h2>
+    {% if leaves_today %}
+      <ul class="list">
+        {% for item in leaves_today %}
+          <li>{{ item.employee.full_name }} · {{ item.leave_type.name }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="team-note">No employee is on leave today.</p>
+    {% endif %}
+  </article>
+  <article class="card">
+    <h2>Not in yet today</h2>
+    {% if not_in %}
+      <div class="avatar-row">
+        {% for row in not_in|slice:":5" %}
+          <span><b style="background: {{ row.color }}">{{ row.person.full_name|initials }}</b>{{ row.person.first_name }}</span>
+        {% endfor %}
+        {% if not_in|length > 5 %}<span class="more">+{{ not_in|length|add:"-5" }} more</span>{% endif %}
+      </div>
+    {% else %}
+      <p class="muted">Everyone who was expected has clocked in.</p>
+    {% endif %}
+  </article>
+</section>
+
+<section class="team-stats">
+  <article><span class="tick teal"></span><p>Employees On Time today</p><strong>{{ on_time }}</strong></article>
+  <article><span class="tick pink"></span><p>Late Arrivals today</p><strong>{{ late }}</strong></article>
+  <article><span class="tick green"></span><p>Work from Home / On Duty today</p><strong>{{ wfh }}</strong></article>
+  <article><span class="tick amber"></span><p>Remote Clock-ins today</p><strong>{{ remote_count }}</strong></article>
+</section>
+
+<section class="card team-cal">
+  <h2>Team calendar</h2>
+  <div class="cal-nav">
+    <a class="btn btn-ghost btn-tiny" href="?view={{ view }}&amp;year={{ prev_year }}&amp;month={{ prev_month }}">‹</a>
+    <strong>{{ month_label }}</strong>
+    <a class="btn btn-ghost btn-tiny" href="?view={{ view }}&amp;year={{ next_year }}&amp;month={{ next_month }}">›</a>
+  </div>
+  {% if month_leaves %}
+    <ul class="list">
+      {% for item in month_leaves %}
+        <li>{{ item.employee.full_name }} · {{ item.leave_type.name }} · {{ item.start_date|pretty_date }} – {{ item.end_date|pretty_date }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="team-note">Nobody is on leave for the selected month</p>
+  {% endif %}
+  <ul class="team-legend">
+    <li><i class="c1"></i> Work from home</li>
+    <li><i class="c2"></i> On duty</li>
+    <li><i class="c3"></i> Paid Leave</li>
+    <li><i class="c4"></i> Unpaid Leave</li>
+    <li><i class="c5"></i> Leave due to No Attendance</li>
+    <li><i class="c6"></i> Weekly off</li>
+    <li><i class="c7"></i> Holiday</li>
+    <li><i class="c8"></i> Someone on Leave</li>
+    <li><i class="c9"></i> Multiple Leave on a day</li>
+    <li><i class="c10"></i> Someone on WFH/OD</li>
+  </ul>
+</section>
+
+<h2 class="team-count">{% if view == 'peers' %}Peers{% else %}Direct Reports{% endif %} ({{ people_count }})</h2>
+{% if cards %}
+  <section class="people-grid">
+    {% for card in cards %}
+      <article>
+        <header>
+          <b style="background: {{ card.color }}">{{ card.person.full_name|initials }}</b>
+          <div>
+            <strong>{{ card.person.full_name }}</strong>
+            <span>{{ card.person.designation.name }}</span>
+          </div>
+          {% if card.badge %}<em>{{ card.badge }}</em>{% endif %}
+        </header>
+        <p>Location : {{ card.person.location.name }}</p>
+        <p>Department : {{ card.person.department.name }}</p>
+        <p>Email : {{ card.person.work_email }}</p>
+        <p>Mobile : {{ card.person.phone|default:"—" }}</p>
+      </article>
+    {% endfor %}
+  </section>
+{% else %}
+  <p class="team-note">{% if view == 'peers' %}No peers share your manager.{% else %}You have no direct reports.{% endif %}</p>
+{% endif %}
+{% endblock %}

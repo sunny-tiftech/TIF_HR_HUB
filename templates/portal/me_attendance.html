@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+<div class="sheet">
+{% include "includes/page_head.html" %}
+{% if current == "log" %}
+<section class="att-top">
+  <article class="card att-card">
+    <div class="card-title">
+      <h3>Attendance Stats</h3>
+      <form method="get">
+        <input type="hidden" name="tab" value="log">
+        <select class="input att-select" name="stats" onchange="this.form.submit()">
+          <option value="week" {% if stats_span == "week" %}selected{% endif %}>Last week</option>
+          <option value="month" {% if stats_span == "month" %}selected{% endif %}>Last 30 days</option>
+        </select>
+      </form>
+    </div>
+    <div class="att-stat-row">
+      <span>Me</span>
+      <b>{{ me_stats.hours }}</b>
+      <small>Avg hrs / day</small>
+      <b>{{ me_stats.ontime }}%</b>
+      <small>On time arrival</small>
+    </div>
+    <div class="att-stat-row">
+      <span>My team</span>
+      <b>{{ team_stats.hours }}</b>
+      <small>Avg hrs / day</small>
+      <b>{{ team_stats.ontime }}%</b>
+      <small>On time arrival</small>
+    </div>
+  </article>
+  <article class="card att-card">
+    <h3>Timings</h3>
+    <div class="week-pills">
+      {% for letter in "MTWTFSS" %}
+        <span class="{% if forloop.counter0 == today.weekday %}on{% endif %}">{{ letter }}</span>
+      {% endfor %}
+    </div>
+    <p class="muted">Today{% if assignment %} ({{ assignment.shift.start_time|time:"g:i A" }} – {{ assignment.shift.end_time|time:"g:i A" }}){% endif %}</p>
+    <div class="time-bar"><span style="width: {{ me_stats.ontime }}%"></span></div>
+    <small class="muted">Worked today {{ worked_label }}</small>
+  </article>
+  <article class="card att-card att-actions">
+    <h3>Actions</h3>
+    <div class="att-clock-row">
+      <strong id="att-clock">—</strong>
+      <form method="post" action="{% url 'attendance:clock' %}">
+        {% csrf_token %}
+        <input type="hidden" name="direction" value="{{ next_direction }}">
+        <input type="hidden" name="source" value="web">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn {% if next_direction == 'out' %}btn-bad{% endif %}" type="submit">{% if next_direction == "in" %}Web clock-in{% else %}Web clock-out{% endif %}</button>
+      </form>
+    </div>
+    <p class="muted">{{ today|date:"D, j M Y" }} · Effective {{ worked_label }} · Gross {{ worked_label }}</p>
+    <div class="att-links">
+      <label for="open-wfh">Work from home</label>
+      <label for="open-od">On duty</label>
+      <label for="open-partial">Partial day request</label>
+      <a href="?tab=policy">Attendance policy</a>
+    </div>
+  </article>
+</section>
+
+<section class="card att-log">
+  <h3>Logs &amp; Requests</h3>
+  <div class="att-subtabs">
+    <a class="{% if view != 'calendar' %}on{% endif %}" href="?tab=log&amp;period={{ period }}&amp;stats={{ stats_span }}">Attendance Log</a>
+    <a class="{% if view == 'calendar' %}on{% endif %}" href="?tab=log&amp;view=calendar&amp;year={{ year }}&amp;month={{ month }}">Calendar</a>
+  </div>
+  {% if view == "calendar" %}
+    <div class="cal-nav">
+      <a class="btn btn-ghost btn-tiny" href="?tab=log&amp;view=calendar&amp;year={{ prev_year }}&amp;month={{ prev_month }}">‹</a>
+      <strong>{{ month_name }} {{ year }}</strong>
+      <a class="btn btn-ghost btn-tiny" href="?tab=log&amp;view=calendar&amp;year={{ next_year }}&amp;month={{ next_month }}">›</a>
+    </div>
+    <div class="month-cal">
+      {% for name in weekdays %}
+        <div class="month-head">{{ name }}</div>
+      {% endfor %}
+      {% for week in weeks %}{% for day in week %}
+        {% with mark=cal_marks|get_item:day %}
+          <div class="month-day {% if day.month != month %}out{% endif %} {% if day in cal_holidays %}holiday{% elif day.weekday >= 5 %}week_off{% else %}{{ mark.status }}{% endif %}">
+            <strong>{{ day|date:"j" }}</strong>
+            <small>
+              {% if day in cal_holidays %}Holiday{% elif day.weekday >= 5 %}Weekly off{% elif mark %}{{ mark.get_status_display }}{% endif %}
+            </small>
+          </div>
+        {% endwith %}
+      {% endfor %}{% endfor %}
+    </div>
+  {% else %}
+    <div class="period-row">
+      <a class="{% if period == '30' %}on{% endif %}" href="?tab=log&amp;period=30&amp;stats={{ stats_span }}">30 days</a>
+      {% for item in months %}
+        <a class="{% if item.on %}on{% endif %}" href="?tab=log&amp;period={{ item.key }}&amp;stats={{ stats_span }}">{{ item.label }}</a>
+      {% endfor %}
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Attendance visual</th><th>Effective hours</th><th>Break taken</th><th>Gross hours</th><th>Arrival</th><th>Log</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr class="att-{{ row.kind }}">
+              <td>{{ row.date|date:"D, j M" }}</td>
+              <td>
+                {% if row.kind == "week_off" %}<span class="pill">W-off</span> {{ row.label }}
+                {% elif row.kind == "holiday" %}<span class="pill pill-good">Hldy</span> {{ row.label }}
+                {% elif row.has_log %}<span class="att-visual"></span>
+                {% else %}{{ row.label }}{% endif %}
+              </td>
+              <td>{{ row.effective }}</td>
+              <td>0h 0m</td>
+              <td>{{ row.gross }}</td>
+              <td>{{ row.late|default:"—" }}</td>
+              <td>{% if row.has_log %}•{% else %}—{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</section>
+
+<input class="drawer-toggle" id="open-partial" type="checkbox">
+<input class="drawer-toggle" id="open-wfh" type="checkbox">
+<input class="drawer-toggle" id="open-od" type="checkbox">
+<label class="drawer-shade" for="open-partial"></label>
+<label class="drawer-shade" for="open-wfh"></label>
+<label class="drawer-shade" for="open-od"></label>
+<aside class="drawer drawer-partial">
+  <div class="drawer-head"><h3>Request partial day</h3><label for="open-partial">×</label></div>
+  <form method="post" action="{% url 'attendance:request_partial' %}">
+    {% csrf_token %}
+    <label>Select date <input class="input" type="date" name="work_date" value="{{ today|date:'Y-m-d' }}" required></label>
+    <label class="check-line"><input type="radio" name="kind" value="intervening" checked> Intervening time-off</label>
+    <div class="leave-at">
+      <span>Will leave at</span>
+      <input class="input" type="time" name="leave_at" required>
+      <span>for</span>
+      <input class="input" type="number" name="minutes" min="1" value="30" required>
+      <span>minutes</span>
+    </div>
+    <label>Note <textarea class="input" name="reason" rows="3"></textarea></label>
+    <label>Notify
+      <select class="input" name="notify">
+        <option value="">Search employee</option>
+        {% for person in colleagues %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Request</button>
+  </form>
+</aside>
+<aside class="drawer drawer-wfh">
+  <div class="drawer-head"><h3>Request work from home</h3><label for="open-wfh">×</label></div>
+  <form method="post" action="{% url 'attendance:request_remote' %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="kind" value="wfh">
+    <div class="from-to">
+      <label>From <input class="input" type="date" name="start_date" id="wfh-from" required></label>
+      <span id="wfh-days">0 days</span>
+      <label>To <input class="input" type="date" name="end_date" id="wfh-to" required></label>
+    </div>
+    <p class="note-box">Clock-in is necessary on WFH days to avoid being marked absent.</p>
+    <label>Attach file <input type="file" name="attachment"></label>
+    <label>Note <textarea class="input" name="reason" rows="3" placeholder="Type here"></textarea></label>
+    <label>Notify
+      <select class="input" name="notify">
+        <option value="">Search employee</option>
+        {% for person in colleagues %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="drawer-actions"><label class="btn btn-ghost" for="open-wfh">Cancel</label><button class="btn" type="submit">Request</button></div>
+  </form>
+</aside>
+<aside class="drawer drawer-od">
+  <div class="drawer-head"><h3>Request on duty</h3><label for="open-od">×</label></div>
+  <form method="post" action="{% url 'attendance:request_remote' %}">
+    {% csrf_token %}
+    <input type="hidden" name="kind" value="on_duty">
+    <div class="from-to">
+      <label>From <input class="input" type="date" name="start_date" required></label>
+      <label>To <input class="input" type="date" name="end_date" required></label>
+    </div>
+    <p class="note-box">Clock-in is necessary on OD days to avoid being marked absent.</p>
+    <label>Note <textarea class="input" name="reason" rows="3" placeholder="Type here"></textarea></label>
+    <label>Notify
+      <select class="input" name="notify">
+        <option value="">Search employee</option>
+        {% for person in colleagues %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="drawer-actions"><label class="btn btn-ghost" for="open-od">Cancel</label><button class="btn" type="submit">Request</button></div>
+  </form>
+</aside>
+<script>
+  const clock = document.getElementById("att-clock");
+  if (clock) {
+    const tick = () => { clock.textContent = new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" }); };
+    tick();
+    setInterval(tick, 1000);
+  }
+  const from = document.getElementById("wfh-from");
+  const to = document.getElementById("wfh-to");
+  const days = document.getElementById("wfh-days");
+  const countDays = () => {
+    if (!from.value || !to.value) { days.textContent = "0 days"; return; }
+    const span = Math.round((new Date(to.value) - new Date(from.value)) / 86400000) + 1;
+    days.textContent = (span > 0 ? span : 0) + " days";
+  };
+  if (from && to) { from.addEventListener("change", countDays); to.addEventListener("change", countDays); }
+</script>
+{% elif current == "policy" %}
+<section class="card policy">
+  <h2>Attendance policy</h2>
+  <input class="seg-switch" type="radio" name="policy-view" id="policy-penal" checked>
+  <input class="seg-switch" type="radio" name="policy-view" id="policy-track">
+  <div class="att-subtabs">
+    <label for="policy-penal">Penalisation policy</label>
+    <label for="policy-track">Time tracking policy</label>
+  </div>
+  <div class="policy-pane" id="penal">
+    <p>Below are the details of your Penalisation policy.</p>
+    <p>Penalisation policy is effective 09 Mar 2023.</p>
+    <h3>No attendance</h3>
+    <p>You won't be penalized for any leave if there is no attendance logged by you.</p>
+    <h3>Late arrival</h3>
+    <div class="policy-note">You have a grace period (tolerance) of 120 minutes beyond which your arrival will be considered as late.</div>
+    <div class="policy-note">You can come 2 time(s) late in a month, beyond which you will be penalized with 1 day(s) of Paid Leave for every 1 incident(s).</div>
+    <div class="policy-note">If required 100% effective hours are met, the given day will not be considered for late arrival penalization.</div>
+    <div class="policy-note">You have a buffer period of 2 day(s) to regularize your attendance before the penalization happens.</div>
+    <h3>Work hours</h3>
+    <p>There is no penalization for number of work hours you spend in office.</p>
+    <h3>Missing swipes</h3>
+    <p>There is no penalization for Missing Swipes, but it is recommended to regularize your attendance.</p>
+    <p>In case of missing swipe, you will be penalized for late arrival.</p>
+  </div>
+  <div class="policy-pane" id="tracking">
+    <h3>Time tracking policy</h3>
+    <p>Below are the details of time tracking policy assigned to you.</p>
+    <h3>Bio-metric &amp; web clock-in</h3>
+    <p>Your attendance is automatically tracked using biometric device(s).</p>
+    <p>Your attendance is tracked using web clock-in, i.e. you have to log in to TIF HR HUB and mark your attendance (browser only).</p>
+    <h3>Remote punches / clock-in</h3>
+    <p>Your attendance is tracked from clock-in/out done using the web clock.</p>
+    <div class="policy-note">Continuous punch (every 60 mins interval) to track your location has been enabled. This service will start when you clock in using the portal.</div>
+    <div class="policy-note">Approval is required for all remote clock-in requests.</div>
+    <h3>Work from home (WFH) &amp; on-duty (OD)</h3>
+    <p>You are allowed to take 12 day(s) of WFH in a year.</p>
+    <p>You can request for full day, half-day WFH.</p>
+    <p>You are required to clock-in/out when doing WFH. In case of late clock-in, no clock-in, or less effective/gross hours clocked, the system will penalise based on penalisation policy assigned to you.</p>
+    <p>You are allowed to raise a WFH request for the past 1 month till the last day of the ongoing month.</p>
+    <div class="policy-note">Approval is required for all WFH requests.</div>
+    <p>You can request for full day, half-day as well as hourly OD.</p>
+    <p>You are required to clock-in/out when doing OD. In case of late clock-in, no clock-in, or less effective/gross hours clocked, the system will penalise based on penalisation policy assigned to you.</p>
+    <div class="policy-note">Approval is required for all OD requests.</div>
+    <h3>Regularization &amp; partial day</h3>
+    <p>In case of penalisation due to attendance discrepancy, you are allowed to request regularisation, 5 time(s) in a month.</p>
+    <p>You are allowed to raise a regularization request for the past 1 month till the last day of the ongoing month.</p>
+    <p>You are allowed to apply for below partial work day request(s), based on the number of instances in a given period.</p>
+    <div class="policy-note">2 instances of partial day(s) are allowed in a month.</div>
+    <p>Anytime during the shift, you are allowed to request for 240 minutes (each instance) of partial day leave (during the shift).</p>
+    <p>Partial day request cannot be made sooner than 1 day(s).</p>
+    <p>You are allowed to request for past dated partial work day, but not beyond 15 calendar days back.</p>
+    <div class="policy-note">Approval is required for all Regularization / Partial Day requests.</div>
+  </div>
+</section>
+{% elif current == "calendar" %}
+  <div class="cal-nav">
+    <a class="btn btn-ghost btn-tiny" href="?tab=calendar&amp;year={{ prev_year }}&amp;month={{ prev_month }}">‹</a>
+    <strong>{{ month_name }} {{ year }}</strong>
+    <a class="btn btn-ghost btn-tiny" href="?tab=calendar&amp;year={{ next_year }}&amp;month={{ next_month }}">›</a>
+  </div>
+  <div class="cal">
+    {% for week in weeks %}{% for day in week %}
+      {% with mark=marks|get_item:day %}
+        <div class="{% if day.month != month %}out{% endif %} {{ mark.status }}">
+          <strong>{{ day|date:"j" }}</strong>
+          <div>{{ mark.get_status_display }}</div>
+        </div>
+      {% endwith %}
+    {% endfor %}{% endfor %}
+  </div>
+{% elif current == "regularization" %}
+  <ul class="list">{% for item in items %}<li>{{ item.work_date|pretty_date }} · {{ item.requested_in|time:"H:i" }}–{{ item.requested_out|time:"H:i" }} · {{ item.get_status_display }}</li>{% empty %}<li>No regularization requests.</li>{% endfor %}</ul>
+{% elif current == "shift" %}
+  {% if assignment %}<p>Current shift: <strong>{{ assignment.shift.name }}</strong> {{ assignment.shift.start_time|time:"H:i" }}–{{ assignment.shift.end_time|time:"H:i" }}. Weekly off: {{ assignment.weekly_off.name }}.</p>{% endif %}
+{% elif current == "remote" %}
+  <ul class="list">{% for item in items %}<li>{{ item.get_kind_display }} · {{ item.start_date|pretty_date }} – {{ item.end_date|pretty_date }} · {{ item.get_status_display }}</li>{% empty %}<li>No remote requests.</li>{% endfor %}</ul>
+{% elif current == "partial" %}
+  <ul class="list">{% for item in items %}<li>{{ item.work_date|pretty_date }} · {{ item.from_time|time:"H:i" }}–{{ item.to_time|time:"H:i" }} · {{ item.get_status_display }}</li>{% empty %}<li>No partial-day requests.</li>{% endfor %}</ul>
+{% endif %}
+</div>
+{% endblock %}
