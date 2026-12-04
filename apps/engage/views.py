@@ -34,16 +34,7 @@ def wall(request):
             else:
                 messages.error(request, "Write something before posting.")
         elif kind == "poll":
-            question = request.POST.get("question", "").strip()
-            options = [item.strip() for item in request.POST.getlist("option") if item.strip()]
-            closes = request.POST.get("closes_on")
-            if question and len(options) >= 2 and closes:
-                poll = Poll.objects.create(author=me, question=question, closes_on=closes)
-                for index, label in enumerate(options):
-                    PollOption.objects.create(poll=poll, label=label, sort_order=index)
-                messages.success(request, "Poll posted.")
-            else:
-                messages.error(request, "A poll needs a question, two options, and a closing date.")
+            _save_poll(request, me)
         elif kind == "praise":
             recipient = Employee.objects.filter(pk=request.POST.get("recipient")).exclude(employment_status="exited").first()
             message = request.POST.get("message", "").strip()
@@ -96,6 +87,20 @@ def build_feed(employee, limit=None):
     return items[:limit] if limit else items
 
 
+def _save_poll(request, me):
+    question = request.POST.get("question", "").strip()
+    options = [item.strip() for item in request.POST.getlist("option") if item.strip()]
+    closes = request.POST.get("closes_on")
+    if question and len(options) >= 2 and closes:
+        poll = Poll.objects.create(author=me, question=question[:200], closes_on=closes)
+        for index, label in enumerate(options):
+            PollOption.objects.create(poll=poll, label=label[:120], sort_order=index)
+        messages.success(request, "Poll posted.")
+        return True
+    messages.error(request, "A poll needs a question, two options, and a closing date.")
+    return False
+
+
 def composer_context():
     today = timezone.localdate()
     return {
@@ -109,7 +114,13 @@ def composer_context():
 def polls(request):
     me = current_employee(request.user)
     if request.method == "POST" and me:
+        if request.POST.get("kind") == "poll":
+            _save_poll(request, me)
+            return redirect("engage:polls")
         option = get_object_or_404(PollOption, pk=request.POST.get("option"))
+        if option.poll.closes_on < timezone.localdate():
+            messages.error(request, "This poll is closed.")
+            return redirect("engage:polls")
         PollVote.objects.update_or_create(poll=option.poll, employee=me, defaults={"option": option})
         messages.success(request, "Vote saved.")
         return redirect(_safe_next(request) if request.POST.get("next") else "engage:polls")
@@ -125,7 +136,7 @@ def polls(request):
             vote = poll.votes.filter(employee=me).first()
             mine = vote.option_id if vote else None
         items.append({"poll": poll, "options": options, "total": total, "mine": mine})
-    return render(request, "engage/polls.html", {"page_title": "Polls", "items": items, "crumbs": ["Engage", "Polls"]})
+    return render(request, "engage/polls.html", {"page_title": "Polls", "items": items, "crumbs": ["Engage", "Polls"], **composer_context()})
 
 
 @login_required

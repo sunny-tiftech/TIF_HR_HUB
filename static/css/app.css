@@ -230,6 +230,11 @@ form.line-form .input, form.line-form select.input { flex: 1; width: auto; min-w
 form.line-form .btn, form.actions .btn { align-self: center; }
 form.search { flex-direction: row; align-items: center; }
 .form-card, .login-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 680px; }
+.polls-page { display: flex; flex-direction: column; gap: 12px; }
+.polls-page .page-tools { display: flex; justify-content: flex-end; }
+.polls-page .poll-form { display: none; }
+.polls-page:has(#open-poll:checked) .poll-form { display: flex; flex-direction: column; gap: 12px; }
+.polls-page .composer-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .form-card p, .form-card label, .manual-field { display: flex; flex-direction: column; gap: 6px; margin: 0; }
 .form-card label:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; }
 .input, textarea.input, select.input {
