@@ -36,7 +36,7 @@ SECTIONS = (
 )
 VIEWS = {
     "kras": (("insights", "Insights"), ("me", "Me"), ("team", "My Team"), ("manage", "Manage KRAs")),
-    "meetings": (("mine", "My Meetings"), ("actions", "Action Items"), ("templates", "Agenda Templates")),
+    "meetings": (("mine", "My Meetings"), ("actions", "Action Items")),
     "salary": (("pending", "Pending revisions & promotions"), ("history", "All revisions & promotions")),
     "competencies": (("mine", "My competencies"), ("team", "My team's competencies"), ("requests", "Manage update requests")),
 }

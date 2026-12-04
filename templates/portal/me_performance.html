@@ -6,25 +6,8 @@
 {% if current == "meetings" %}
   <nav class="subtabs" aria-label="Meetings">
     <a href="?tab=meetings&amp;view=mine" class="{% if view == 'mine' %}is-active{% endif %}">My Meetings</a>
-    <a href="?tab=meetings&amp;view=templates" class="{% if view == 'templates' %}is-active{% endif %}">Agenda Templates</a>
   </nav>
-  {% if view == "templates" %}
-    <div class="perf-head">
-      <div><h2>Agenda templates</h2><p>Reuse an agenda the next time you schedule a 1:1.</p></div>
-      <a class="btn" href="?tab=meetings&amp;view=templates&amp;form=1">Add template</a>
-    </div>
-    {% if show_form %}
-      <form class="form-card" method="post">{% csrf_token %}
-        <input type="hidden" name="op" value="template">
-        <label>Title <input class="input" name="title" required></label>
-        <label>Agenda <textarea class="input" name="body" rows="4"></textarea></label>
-        <button class="btn" type="submit">Save template</button>
-      </form>
-    {% endif %}
-    <ul class="list">
-      {% for item in templates %}<li><strong>{{ item.title }}</strong><br>{{ item.body }}</li>{% empty %}<li>No agenda templates yet.</li>{% endfor %}
-    </ul>
-  {% else %}
+  {% if view == "mine" %}
     <div class="perf-head">
       <div>
         <h2>1:1 meetings</h2>
