@@ -301,7 +301,17 @@ def _salary_context(request, people):
     history = {}
     for item in revisions.order_by("employee__first_name", "-effective_from"):
         history.setdefault(item.employee_id, {"person": item.employee, "rows": []})["rows"].append(item)
-    return {"pending_revisions": pending, "final_revisions": finalised, "revision_history": list(history.values()), "salary_tab": request.GET.get("view") or "pending"}
+    chip = request.GET.get("chip") or "pending"
+    if chip not in {"pending", "finalised"}:
+        chip = "pending"
+    return {
+        "pending_revisions": pending,
+        "final_revisions": finalised,
+        "revision_history": list(history.values()),
+        "salary_tab": request.GET.get("view") or "pending",
+        "salary_chip": chip,
+        "shown_revisions": finalised if chip == "finalised" else pending,
+    }
 
 
 def _skill_context(request, me, people):
