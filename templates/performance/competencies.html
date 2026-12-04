@@ -4,12 +4,14 @@
       <h2>My team's competencies</h2>
       <p>Manage and track your team's competencies for growth, development, and optimal performance.</p>
     </div>
-    <label class="view-requests" for="open-requests">View requests</label>
   </div>
   <section class="perf-stats">
     <article><span>Total competencies</span><strong>{{ skill_count }}</strong></article>
     <article><span>Total category count</span><strong>{{ category_count }}</strong></article>
-    <article><span>Pending approvals</span><strong>{{ pending_requests|length }}</strong></article>
+    <article>
+      <div class="stat-top"><span>Pending approvals</span><label class="view-requests" for="open-requests">View requests</label></div>
+      <strong>{{ pending_requests|length }}</strong>
+    </article>
   </section>
   <form class="filter-bar" method="get">
     <input type="hidden" name="view" value="team">
@@ -81,12 +83,14 @@
       <h2>My Competencies</h2>
       <p>View and manage your personal competencies, certifications, and rating levels.</p>
     </div>
-    <label class="view-requests" for="open-requests">View requests</label>
   </div>
   <section class="perf-stats">
     <article><span>Total competencies</span><strong>{{ skill_count }}</strong></article>
     <article><span>Total category count</span><strong>{{ category_count }}</strong></article>
-    <article><span>Pending requests</span><strong>{{ my_pending_requests|length }}</strong></article>
+    <article>
+      <div class="stat-top"><span>Pending requests</span><label class="view-requests" for="open-requests">View requests</label></div>
+      <strong>{{ my_pending_requests|length }}</strong>
+    </article>
   </section>
   {% if my_skills %}
     <ul class="kra-list">{% for row in my_skills %}<li><strong>{{ row.skill.name }}</strong><p>{{ row.skill.category }} · level {{ row.level }}/5</p></li>{% endfor %}</ul>

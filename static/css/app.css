@@ -617,6 +617,8 @@ tr.att-week_off td, tr.att-holiday td { background: #f7faf8; }
 .perf-stats span { color: #667085; font-size: 13px; }
 .perf-stats strong { font-size: 22px; }
 .perf-stats a { margin-left: auto; font-size: 13px; }
+.stat-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.stat-top .view-requests { font-size: 13px; white-space: nowrap; }
 .perf-fold { background: transparent; margin: 8px 0; }
 .perf-fold summary { cursor: pointer; font-weight: 650; padding: 8px 0; }
 .perf-banner { background: #e8f7fb; color: #245c66; border-radius: 6px; padding: 12px 14px; }
