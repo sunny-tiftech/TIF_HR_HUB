@@ -1145,8 +1145,10 @@ body:has(#open-claim:checked) .claim-drawer {
 .status-bars b { display: block; height: 8px; background: #94a3b8; border-radius: 99px; min-width: 2px; }
 .status-bars b.good { background: #22c55e; } .status-bars b.warn { background: #f59e0b; }
 .status-bars b.bad { background: #ef4444; } .status-bars b.closed { background: #64748b; }
-.overview-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 8px; }
-.overview-head div { display: flex; gap: 8px; align-items: center; }
+.overview-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-end; margin-bottom: 8px; }
+.overview-tabs { display: flex; gap: 8px; align-items: flex-end; }
+.overview-tabs h3 { margin: 0 12px 0 0; }
+.overview-head form { margin: 0; }
 .overview-head a { text-decoration: none; color: #667085; font-weight: 650; padding: 6px 8px; }
 .overview-head a.is-on { color: #5b4bd6; border-bottom: 2px solid #5b4bd6; }
 .person-cell { display: flex; gap: 8px; align-items: center; }
