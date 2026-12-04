@@ -51,6 +51,7 @@ class Poll(TimeStamped):
     author = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="polls")
     question = models.CharField(max_length=200)
     closes_on = models.DateField()
+    posted_on_wall = models.BooleanField(default=True)
 
     def __str__(self):
         return self.question

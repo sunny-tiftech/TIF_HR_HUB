@@ -21,17 +21,60 @@
       <button class="btn" type="submit">Post poll</button>
     </div>
   </form>
-  {% for item in items %}
-    <article class="card">
-      <h3 class="serif">{{ item.poll.question }}</h3>
-      <p class="muted">Closes {{ item.poll.closes_on }} · {{ item.total }} votes</p>
-      {% for option in item.options %}
-        <form method="post">{% csrf_token %}
-          <input type="hidden" name="option" value="{{ option.id }}">
-          <button class="btn btn-tiny {% if item.mine == option.id %}{% else %}btn-ghost{% endif %}" type="submit">{{ option.label }} · {{ option.pct }}%</button>
-        </form>
+
+  <div class="poll-report">
+    <form class="poll-options" method="get">
+      <header><span>Options</span><a href="{% url 'engage:polls' %}">Reset</a></header>
+      <label>Search <input class="input" name="q" value="{{ poll_query }}" placeholder="Search"></label>
+      <label>Added by <input class="input" name="added" value="{{ poll_added }}" placeholder="Search employee"></label>
+      <label class="check"><input type="checkbox" name="wall" value="1" {% if exclude_wall %}checked{% endif %}> Exclude polls from Wall</label>
+      <label>Date range
+        <span class="date-pair"><input class="input" type="date" name="from" value="{{ poll_from }}"><input class="input" type="date" name="to" value="{{ poll_to }}"></span>
+      </label>
+      <label>Department
+        <select class="input" name="department">
+          <option value="">Select department</option>
+          {% for item in departments %}<option value="{{ item.pk }}" {% if poll_department == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Location
+        <select class="input" name="location">
+          <option value="">Select location</option>
+          {% for item in locations %}<option value="{{ item.pk }}" {% if poll_location == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="btn" type="submit">Apply</button>
+    </form>
+
+    <section class="poll-results">
+      {% for item in items %}
+        <article class="card">
+          <h3 class="serif">{{ item.poll.question }}</h3>
+          <p class="muted">Added by {{ item.poll.author.full_name }} · Closes {{ item.poll.closes_on }} · {{ item.total }} votes{% if item.poll.posted_on_wall %} · Wall{% endif %}</p>
+          {% for option in item.options %}
+            <form method="post" action="?{{ request.GET.urlencode }}">{% csrf_token %}
+              <input type="hidden" name="option" value="{{ option.id }}">
+              <button class="btn btn-tiny {% if item.mine == option.id %}{% else %}btn-ghost{% endif %}" type="submit">{{ option.label }} · {{ option.pct }}%</button>
+            </form>
+          {% endfor %}
+        </article>
+      {% empty %}
+        <div class="poll-empty">
+          <svg viewBox="0 0 220 120" aria-hidden="true">
+            <g fill="none" stroke="#c5d0dc" stroke-width="2">
+              <circle cx="48" cy="62" r="22"/>
+              <circle cx="78" cy="48" r="16"/>
+              <rect x="108" y="28" width="78" height="58" rx="6"/>
+              <path d="M120 46h42M120 58h28M120 70h34" stroke="#7dcedd"/>
+              <rect x="156" y="62" width="36" height="28" rx="4"/>
+              <path d="M164 74h18M164 82h12" stroke="#7dcedd"/>
+            </g>
+          </svg>
+          <strong>No polls found</strong>
+          <p>Try selecting a different time range or a different filter.</p>
+        </div>
       {% endfor %}
-    </article>
-  {% empty %}<p>No polls yet. Create one for the organization.</p>{% endfor %}
+    </section>
+  </div>
 </div>
 {% endblock %}

@@ -1,8 +1,8 @@
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -11,6 +11,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from apps.core.access import current_employee
 from apps.core.present import plain, render_module, status
 from apps.engage.models import Badge, Poll, PollOption, PollVote, Post, PostComment, PostReaction, Praise, Survey, SurveyAnswer, SurveyQuestion, SurveyResponse
+from apps.organization.models import Department, Location
 from apps.people.models import Employee
 
 
@@ -34,7 +35,7 @@ def wall(request):
             else:
                 messages.error(request, "Write something before posting.")
         elif kind == "poll":
-            _save_poll(request, me)
+            _save_poll(request, me, on_wall=True)
         elif kind == "praise":
             recipient = Employee.objects.filter(pk=request.POST.get("recipient")).exclude(employment_status="exited").first()
             message = request.POST.get("message", "").strip()
@@ -87,12 +88,12 @@ def build_feed(employee, limit=None):
     return items[:limit] if limit else items
 
 
-def _save_poll(request, me):
+def _save_poll(request, me, on_wall=False):
     question = request.POST.get("question", "").strip()
     options = [item.strip() for item in request.POST.getlist("option") if item.strip()]
     closes = request.POST.get("closes_on")
     if question and len(options) >= 2 and closes:
-        poll = Poll.objects.create(author=me, question=question[:200], closes_on=closes)
+        poll = Poll.objects.create(author=me, question=question[:200], closes_on=closes, posted_on_wall=on_wall)
         for index, label in enumerate(options):
             PollOption.objects.create(poll=poll, label=label[:120], sort_order=index)
         messages.success(request, "Poll posted.")
@@ -124,8 +125,32 @@ def polls(request):
         PollVote.objects.update_or_create(poll=option.poll, employee=me, defaults={"option": option})
         messages.success(request, "Vote saved.")
         return redirect(_safe_next(request) if request.POST.get("next") else "engage:polls")
+    today = timezone.localdate()
+    start = _day(request.GET.get("from"), today - timedelta(days=183))
+    end = _day(request.GET.get("to"), today)
+    if end < start:
+        start, end = end, start
+    query = (request.GET.get("q") or "").strip()
+    added = (request.GET.get("added") or "").strip()
+    department = request.GET.get("department") or ""
+    location = request.GET.get("location") or ""
+    exclude_wall = request.GET.get("wall") == "1"
+    polls = Poll.objects.select_related("author", "author__department", "author__location").prefetch_related("options__votes", "votes")
+    start_at = timezone.make_aware(datetime.combine(start, time.min))
+    end_at = timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min))
+    polls = polls.filter(created_at__gte=start_at, created_at__lt=end_at)
+    if query:
+        polls = polls.filter(question__icontains=query)
+    if added:
+        polls = polls.filter(Q(author__first_name__icontains=added) | Q(author__last_name__icontains=added) | Q(author__employee_code__icontains=added))
+    if exclude_wall:
+        polls = polls.filter(posted_on_wall=False)
+    if department:
+        polls = polls.filter(author__department_id=department)
+    if location:
+        polls = polls.filter(author__location_id=location)
     items = []
-    for poll in Poll.objects.prefetch_related("options__votes", "votes"):
+    for poll in polls:
         total = poll.votes.count()
         options = []
         for option in poll.options.all():
@@ -136,7 +161,29 @@ def polls(request):
             vote = poll.votes.filter(employee=me).first()
             mine = vote.option_id if vote else None
         items.append({"poll": poll, "options": options, "total": total, "mine": mine})
-    return render(request, "engage/polls.html", {"page_title": "Polls", "items": items, "crumbs": ["Engage", "Polls"], **composer_context()})
+    return render(request, "engage/polls.html", {
+        "page_title": "Polls",
+        "intro": "You can view the polls conducted by your organization and participate in those polls here.",
+        "items": items,
+        "crumbs": ["Engage", "Polls"],
+        "poll_from": start.isoformat(),
+        "poll_to": end.isoformat(),
+        "poll_query": query,
+        "poll_added": added,
+        "poll_department": department,
+        "poll_location": location,
+        "exclude_wall": exclude_wall,
+        "departments": Department.objects.order_by("name"),
+        "locations": Location.objects.order_by("name"),
+        **composer_context(),
+    })
+
+
+def _day(value, fallback):
+    try:
+        return date.fromisoformat(value or "")
+    except ValueError:
+        return fallback
 
 
 @login_required

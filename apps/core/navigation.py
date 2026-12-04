@@ -154,7 +154,6 @@ NAV = [
             {"label": "Wall", "url": "engage:wall"},
             {"label": "Polls", "url": "engage:polls"},
             {"label": "Praise", "url": "engage:praise"},
-            {"label": "Surveys", "url": "engage:surveys"},
         ],
     },
     {
