@@ -513,7 +513,7 @@ def _frame(code):
 
 def _frame_label(frame):
     code, start, end = frame
-    return f"{code} ({start.strftime('%-d %b')} - {end.strftime('%-d %b')})"
+    return f"{code} ({start.day} {start.strftime('%b')} - {end.day} {end.strftime('%b')})"
 
 
 def _dates_for_choice(label):
