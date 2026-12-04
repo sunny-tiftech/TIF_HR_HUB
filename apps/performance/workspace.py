@@ -321,14 +321,18 @@ def _skill_context(request, me, people):
         skills = list(EmployeeSkill.objects.filter(employee=person).select_related("skill"))
         team.append({"person": person, "skills": skills, "count": len(skills)})
     requests = CompetencyRequest.objects.select_related("employee", "skill", "reviewer")
+    team_requests = requests.filter(employee__in=people)
+    mine_requests = requests.filter(employee=me)
     return {
         "my_skills": mine,
         "skill_count": mine.count(),
         "category_count": mine.values("skill__category").distinct().count(),
         "team_skills": team,
         "catalogue": Skill.objects.all(),
-        "pending_requests": requests.filter(status=CompetencyRequest.Status.PENDING),
-        "past_requests": requests.exclude(status=CompetencyRequest.Status.PENDING),
+        "pending_requests": team_requests.filter(status=CompetencyRequest.Status.PENDING),
+        "past_requests": team_requests.exclude(status=CompetencyRequest.Status.PENDING),
+        "my_pending_requests": mine_requests.filter(status=CompetencyRequest.Status.PENDING),
+        "my_past_requests": mine_requests.exclude(status=CompetencyRequest.Status.PENDING),
         "skill_for": request.GET.get("skill_for") or "",
         "group_skills": request.GET.get("group") == "1",
     }

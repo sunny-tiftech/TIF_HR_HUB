@@ -9,6 +9,7 @@
   <input class="hide" type="radio" name="kra-panel" id="open-template" {% if open_panel == "template" %}checked{% endif %}>
   <input class="hide" type="radio" name="kra-panel" id="open-action" {% if open_panel == "action" %}checked{% endif %}>
   <input class="hide" type="radio" name="kra-panel" id="open-skill" {% if open_panel == "skill" %}checked{% endif %}>
+  <input class="hide" type="radio" name="kra-panel" id="open-requests" {% if open_panel == "requests" %}checked{% endif %}>
 
   <nav class="perf-modules" aria-label="Performance">
     {% for item in modules %}<a href="{{ item.href }}" class="{% if item.active %}is-active{% endif %}">{{ item.label }}</a>{% endfor %}

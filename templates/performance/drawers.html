@@ -193,6 +193,26 @@
   </form>
 </aside>
 
+<aside class="kra-drawer panel-requests" aria-label="Competencies Requests">
+  <header><strong>Competencies Requests</strong><label for="kra-closed" class="icon-x">×</label></header>
+  <div class="request-pane">
+    <input class="hide" type="radio" name="req-tab" id="req-pending" checked>
+    <input class="hide" type="radio" name="req-tab" id="req-past">
+    <nav class="request-tabs">
+      <label for="req-pending">Pending requests</label>
+      <label for="req-past">Past requests</label>
+    </nav>
+    <div class="request-list pending-list">
+      {% if view == "team" %}{% with rows=pending_requests %}{% include "performance/request_rows.html" %}{% endwith %}
+      {% else %}{% with rows=my_pending_requests %}{% include "performance/request_rows.html" with empty_title="No pending requests" empty_copy="Update your competencies profile now!" %}{% endwith %}{% endif %}
+    </div>
+    <div class="request-list past-list">
+      {% if view == "team" %}{% with rows=past_requests %}{% include "performance/request_rows.html" with empty_title="No past requests" empty_copy="Approved and rejected requests show up here." %}{% endwith %}
+      {% else %}{% with rows=my_past_requests %}{% include "performance/request_rows.html" with empty_title="No past requests" empty_copy="Approved and rejected requests show up here." %}{% endwith %}{% endif %}
+    </div>
+  </div>
+</aside>
+
 <aside class="kra-drawer panel-skill" aria-label="Assign competency">
   <header><strong>Assign competencies</strong><label for="kra-closed" class="icon-x">×</label></header>
   <form method="post" class="import-form">

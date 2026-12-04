@@ -1,0 +1,37 @@
+{% if rows %}
+  <ul class="request-cards">
+    {% for item in rows %}
+      <li>
+        <div>
+          <strong>{{ item.skill.name }}</strong>
+          <p>{{ item.employee.full_name }} · level {{ item.requested_level }}/5 · {{ item.get_status_display }}</p>
+        </div>
+        {% if view == "team" and item.status == "pending" %}
+          <form method="post" class="inline-form">{% csrf_token %}
+            <input type="hidden" name="op" value="skill-decide">
+            <input type="hidden" name="request_id" value="{{ item.pk }}">
+            <button class="btn btn-tiny" name="decision" value="approve" type="submit">Approve</button>
+            <button class="btn btn-tiny btn-ghost" name="decision" value="reject" type="submit">Reject</button>
+          </form>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="request-empty">
+    <svg viewBox="0 0 88 72" aria-hidden="true">
+      <g fill="none" stroke="#c5d0e0" stroke-width="2" stroke-linecap="round">
+        <line x1="44" y1="6" x2="44" y2="14"/>
+        <circle cx="44" cy="4" r="2.2" fill="#c5d0e0" stroke="none"/>
+        <rect x="22" y="16" width="44" height="32" rx="10"/>
+        <circle cx="36" cy="30" r="3.2"/>
+        <circle cx="52" cy="30" r="3.2"/>
+        <path d="M34 38h6M48 38h6"/>
+        <path d="M30 48v8M58 48v8"/>
+        <path d="M18 28h-6M76 28h-6"/>
+      </g>
+    </svg>
+    <strong>{{ empty_title|default:"No pending requests" }}</strong>
+    <p>{{ empty_copy|default:"Update your competencies profile now!" }}</p>
+  </div>
+{% endif %}
