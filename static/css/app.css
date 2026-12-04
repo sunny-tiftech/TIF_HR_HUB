@@ -1342,6 +1342,23 @@ form.filter-bar .btn, form.insight-tools .btn { align-self: flex-end; margin: 0 
 .chat-blank, .chat-empty { color: var(--muted); }
 .chat-blank { margin: auto; text-align: center; padding: 32px; max-width: 360px; }
 .chat-empty { padding: 18px 12px; text-align: center; }
+.chat-dock { position: fixed; right: 22px; bottom: 22px; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.chat-dock-open { width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; box-shadow: 0 10px 24px rgba(196, 85, 42, .35); cursor: pointer; display: grid; place-items: center; position: relative; }
+.chat-dock-open svg { width: 26px; height: 26px; }
+.chat-dock-open span { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #12385f; color: #fff; font-size: 11px; line-height: 18px; }
+.chat-dock-panel { width: min(340px, calc(100vw - 32px)); background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 40px rgba(14, 42, 74, .16); overflow: hidden; }
+.chat-dock-panel header, .chat-dock-all { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; }
+.chat-dock-panel header { border-bottom: 1px solid var(--line); }
+.chat-dock-panel header a, .chat-dock-all { color: var(--accent-deep); font-weight: 650; font-size: 13px; text-decoration: none; }
+.chat-dock-all { border-top: 1px solid var(--line); }
+.chat-dock-panel ul { list-style: none; margin: 0; padding: 6px; max-height: 320px; overflow: auto; }
+.chat-dock-panel li a { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 12px; text-decoration: none; color: inherit; }
+.chat-dock-panel li a:hover { background: #f4f7fb; }
+.chat-dock-panel li strong, .chat-dock-panel li small { display: block; }
+.chat-dock-panel li small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+.chat-dock-panel li b { margin-left: auto; min-width: 18px; height: 18px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11px; display: grid; place-items: center; }
+.chat-dock-empty { padding: 16px 10px; color: var(--muted); text-align: center; }
+@media print { .chat-dock { display: none !important; } }
 @media (max-width: 980px) {
   .content:has(.chat-app) { padding: 0; }
   .chat-app { grid-template-columns: 1fr; min-height: calc(100vh - 120px); }

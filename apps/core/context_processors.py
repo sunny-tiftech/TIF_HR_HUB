@@ -75,10 +75,11 @@ def shell(request):
     chat_count = 0
     if request.user.is_authenticated:
         from apps.portal.inbox import pending_count
-        from apps.chat.services import unread_total
+        from apps.chat.services import inbox_rows
 
         inbox_count = pending_count(request.user, employee)
-        chat_count = unread_total(employee)
+        chat_rows = inbox_rows(employee) if employee else []
+        chat_count = sum(row["unread"] for row in chat_rows)
     return {
         "navigation": navigation,
         "active_module": active,
@@ -86,6 +87,7 @@ def shell(request):
         "me": employee,
         "inbox_count": inbox_count,
         "chat_count": chat_count,
+        "chat_rows": chat_rows if request.user.is_authenticated else [],
         "perm_codes": codes,
         "can": lambda code: has_perm(request.user, code),
     }

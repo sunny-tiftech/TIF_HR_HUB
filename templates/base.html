@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ page_title|default:"Home" }} · TIF HR HUB{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=88">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=89">
 </head>
 <body>
   <div class="app">
@@ -57,6 +57,37 @@
       </div>
     </div>
   </div>
+  {% if me and active_module.code != "chat" %}
+  <div class="chat-dock">
+    <section class="chat-dock-panel" id="chat-dock-panel" hidden>
+      <header>
+        <strong>Chat</strong>
+        <a href="{% url 'chat:home' %}?compose=1">New chat</a>
+      </header>
+      <ul>
+        {% for row in chat_rows %}
+          <li>
+            <a href="{% url 'chat:thread' row.conversation.pk %}">
+              <span class="avatar" style="background: {{ row.other.pk|avatar_color }}">{{ row.other.full_name|initials }}</span>
+              <span>
+                <strong>{{ row.other.full_name }}</strong>
+                <small>{% if row.mine %}You: {% endif %}{{ row.preview }}</small>
+              </span>
+              {% if row.unread %}<b>{{ row.unread }}</b>{% endif %}
+            </a>
+          </li>
+        {% empty %}
+          <li class="chat-dock-empty">No conversations yet.</li>
+        {% endfor %}
+      </ul>
+      <a class="chat-dock-all" href="{% url 'chat:home' %}">Open messages</a>
+    </section>
+    <button class="chat-dock-open" id="chat-dock-open" type="button" aria-label="Open chat" aria-expanded="false" aria-controls="chat-dock-panel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+      {% if chat_count %}<span>{{ chat_count }}</span>{% endif %}
+    </button>
+  </div>
+  {% endif %}
   <dialog id="signout-dialog" class="confirm-dialog">
     <h2>Sign out?</h2>
     <p>You will leave HR HUB and need to sign in again.</p>
@@ -75,6 +106,25 @@
     document.getElementById("signout-open")?.addEventListener("click", () => {
       document.getElementById("signout-dialog")?.showModal();
     });
+    (function () {
+      const button = document.getElementById("chat-dock-open");
+      const panel = document.getElementById("chat-dock-panel");
+      if (!button || !panel) return;
+      const setOpen = (open) => {
+        panel.hidden = !open;
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+      };
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        setOpen(panel.hidden);
+      });
+      document.addEventListener("click", (event) => {
+        if (!panel.hidden && !panel.contains(event.target)) setOpen(false);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") setOpen(false);
+      });
+    })();
     (function () {
       if (location.protocol !== "https:") return;
       var input = document.querySelector("input[name=csrfmiddlewaretoken]");
