@@ -866,13 +866,17 @@ def _claim_row(claim):
 
 
 @login_required
-def expenses(request):
+def expenses(request, home="team"):
     me = current_employee(request.user)
-    people = list(_reports(request).select_related("department", "designation", "location", "business_unit", "cost_center"))
+    if home == "desk":
+        people = list(Employee.objects.select_related("department", "designation", "location", "business_unit", "cost_center"))
+    else:
+        people = list(_reports(request).select_related("department", "designation", "location", "business_unit", "cost_center"))
     ids = [person.id for person in people]
     tab = request.GET.get("tab") or "waiting"
     if tab not in {key for key, _ in EXPENSE_TABS}:
         tab = "waiting"
+    home_url = reverse("expenses:mine") if home == "desk" else reverse("team:expenses")
     if request.method == "POST" and me:
         action = request.POST.get("action")
         if request.POST.get("op") == "claims" and action in {"approve", "reject"}:
@@ -904,7 +908,7 @@ def expenses(request):
                 updated += 1
             messages.success(request, f"{updated} advance request{'s' if updated != 1 else ''} updated.")
         query = request.GET.urlencode()
-        return redirect(f"{reverse('team:expenses')}?{query}" if query else reverse("team:expenses"))
+        return redirect(f"{home_url}?{query}" if query else home_url)
     start, end = _span(request, 30)
     claims = ExpenseClaim.objects.filter(employee_id__in=ids).select_related("employee__department", "employee__location", "employee__business_unit", "employee__cost_center", "employee__designation", "approver").prefetch_related("items")
     advances = AdvanceRequest.objects.filter(employee_id__in=ids).select_related("employee__department", "employee__location", "employee__business_unit", "employee__cost_center", "employee__designation")
@@ -914,7 +918,8 @@ def expenses(request):
         return _person_filters(request, item.employee, item.reason) and start <= item.needed_by <= end
     context = {
         "page_title": "Expenses",
-        "crumbs": ["My Team", "Expenses"],
+        "crumbs": ["Expenses"] if home == "desk" else ["My Team", "Expenses"],
+        "scope_label": "the organisation" if home == "desk" else "your team",
         "tabs": [{"key": key, "label": label, "href": f"?tab={key}", "active": tab == key} for key, label in EXPENSE_TABS],
         "tab": tab,
         "tab_menu": True,

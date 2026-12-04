@@ -235,13 +235,10 @@ NAV = [
         "url": "expenses:mine",
         "match_namespaces": ["expenses"],
         "children": [
-            {"label": "My claims", "url": "expenses:mine"},
-            {"label": "New claim", "url": "expenses:new"},
-            {"label": "Approvals", "url": "expenses:approvals", "perm": "expenses.approve"},
-            {"label": "Advances", "url": "expenses:advances"},
-            {"label": "Travel", "url": "expenses:travel"},
-            {"label": "Categories", "url": "expenses:categories", "perm": "expenses.view"},
-            {"label": "Policies", "url": "expenses:policies", "perm": "expenses.view"},
+            {"label": "Waiting For Approval", "url": "expenses:mine"},
+            {"label": "Approved Claims", "url": "expenses:mine", "query": "tab=approved"},
+            {"label": "Past Claims", "url": "expenses:mine", "query": "tab=past"},
+            {"label": "Past Advances", "url": "expenses:mine", "query": "tab=advances"},
         ],
     },
     {

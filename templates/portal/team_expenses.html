@@ -5,7 +5,7 @@
 {% if tab == "waiting" %}
 <section class="attend-block">
   <h2>Pending Advance Request Approvals</h2>
-  <p class="muted">The following are your team's advance requests that are waiting for approval.</p>
+  <p class="muted">The following are {{ scope_label }}'s advance requests that are waiting for approval.</p>
   {% if pending_advances %}
   <form method="post">
     {% csrf_token %}
@@ -42,7 +42,7 @@
 
 <section class="attend-block">
   <h2>Pending Expense Claim Approvals</h2>
-  <p class="muted">The following are your team's expense claims that are waiting for approval.</p>
+  <p class="muted">The following are {{ scope_label }}'s expense claims that are waiting for approval.</p>
   <form class="filter-row" method="get">
     <input type="hidden" name="tab" value="waiting">
     <label>Cost Center<select name="cost"><option value="">All</option>{% for name in costs %}<option {% if cost == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
@@ -96,14 +96,14 @@
 
 <section class="attend-block">
   <h2>Pending Advance Settlement Approvals</h2>
-  <p class="muted">The following are your team's advance settlements that are waiting for approval.</p>
+  <p class="muted">The following are {{ scope_label }}'s advance settlements that are waiting for approval.</p>
   <p class="cheer">No pending expense claims/advance settlements are there to show.</p>
 </section>
 
 {% elif tab == "approved" %}
 <section class="attend-block">
   <h2>Pending Advance Payments &amp; Booking Confirmations</h2>
-  <p class="muted">The following are your team's advance requests that have been approved but yet to be paid. You can reject them in case you change your mind.</p>
+  <p class="muted">The following are {{ scope_label }}'s advance requests that have been approved but yet to be paid. You can reject them in case you change your mind.</p>
   {% if approved_advances %}
   <form method="post">
     {% csrf_token %}
@@ -131,7 +131,7 @@
 </section>
 <section class="attend-block">
   <h2>Expense Claims in Process</h2>
-  <p class="muted">The following are your team's expense claims that are approved but yet to be paid. You can reject them in case you change your mind.</p>
+  <p class="muted">The following are {{ scope_label }}'s expense claims that are approved but yet to be paid. You can reject them in case you change your mind.</p>
   {% if process_claims %}
   <form method="post">
     {% csrf_token %}
@@ -159,14 +159,14 @@
 </section>
 <section class="attend-block">
   <h2>Advance Settlements in Process</h2>
-  <p class="muted">The following are your team's advance settlements that are approved but yet to be paid. You can reject them in case you change your mind.</p>
+  <p class="muted">The following are {{ scope_label }}'s advance settlements that are approved but yet to be paid. You can reject them in case you change your mind.</p>
   <p class="cheer">No pending expense claims/advance settlements are there to show.</p>
 </section>
 
 {% elif tab == "past" %}
 <section class="attend-block">
   <h2>Past Expense Claims</h2>
-  <p class="muted">All expense claims of your team that are paid will be shown here.</p>
+  <p class="muted">All expense claims of {{ scope_label }} that are paid will be shown here.</p>
   <form class="filter-row" method="get">
     <input type="hidden" name="tab" value="past">
     <label>From<input type="date" name="from" value="{{ start }}"></label>
@@ -200,7 +200,7 @@
 </section>
 <section class="attend-block">
   <h2>Past Advance Settlements</h2>
-  <p class="muted">All advance settlements of your team that are paid will be shown here.</p>
+  <p class="muted">All advance settlements of {{ scope_label }} that are paid will be shown here.</p>
   {% if settled_advances %}
   <div class="table-wrap">
     <table>
@@ -223,7 +223,7 @@
 {% elif tab == "advances" %}
 <section class="attend-block">
   <h2>Advance Requests History</h2>
-  <p class="muted">All the advances requests of your team that are paid will be shown here.</p>
+  <p class="muted">All the advances requests of {{ scope_label }} that are paid will be shown here.</p>
   <form class="filter-row" method="get">
     <input type="hidden" name="tab" value="advances">
     <label>From<input type="date" name="from" value="{{ start }}"></label>
