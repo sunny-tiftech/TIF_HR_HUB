@@ -140,6 +140,9 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         if User.objects.filter(email="sunny@tiftechnologies.com").exists() and not options["reset"]:
+            from apps.chat.services import ensure_sample
+
+            ensure_sample()
             self.stdout.write("Sample company already loaded.")
             return
         if options["reset"]:
@@ -147,6 +150,9 @@ class Command(BaseCommand):
 
             call_command("flush", interactive=False)
         self.build()
+        from apps.chat.services import ensure_sample
+
+        ensure_sample()
         self.stdout.write(self.style.SUCCESS("TIF People is ready. Sign in as sunny@tiftechnologies.com / Welcome@123"))
 
     def build(self):

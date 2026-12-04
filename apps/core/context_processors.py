@@ -72,16 +72,20 @@ def shell(request):
         if module_on:
             active = entry
     inbox_count = 0
+    chat_count = 0
     if request.user.is_authenticated:
         from apps.portal.inbox import pending_count
+        from apps.chat.services import unread_total
 
         inbox_count = pending_count(request.user, employee)
+        chat_count = unread_total(employee)
     return {
         "navigation": navigation,
         "active_module": active,
         "company": company,
         "me": employee,
         "inbox_count": inbox_count,
+        "chat_count": chat_count,
         "perm_codes": codes,
         "can": lambda code: has_perm(request.user, code),
     }

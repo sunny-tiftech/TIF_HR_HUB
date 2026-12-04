@@ -27,6 +27,7 @@ urlpatterns = [
     path("payroll/", include("apps.payroll.urls")),
     path("performance/", include("apps.performance.urls")),
     path("engage/", include("apps.engage.urls")),
+    path("chat/", include("apps.chat.urls")),
     path("hire/", include("apps.hiring.urls")),
     path("learn/", include("apps.learn.urls")),
     path("projects/", include("apps.psa.urls")),

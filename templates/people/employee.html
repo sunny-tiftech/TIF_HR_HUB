@@ -9,6 +9,7 @@
       <strong>{{ employee.full_name }}</strong>
       <p>{{ employee.employee_code }} · {{ employee.designation.name }} · {{ employee.department.name }} · {{ employee.location.name }}</p>
       <p>{{ employee.work_email }} · {{ employee.phone|default:"No phone" }} · {{ employee.get_employment_status_display }}</p>
+      {% if can_message %}<p><a class="btn btn-tiny" href="{% url 'chat:start' employee.pk %}">Message</a></p>{% endif %}
     </div>
   </div>
 </header>

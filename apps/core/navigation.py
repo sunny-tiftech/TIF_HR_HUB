@@ -29,6 +29,17 @@ NAV = [
         ],
     },
     {
+        "code": "chat",
+        "label": "Chat",
+        "icon": "chat",
+        "url": "chat:home",
+        "match_namespaces": ["chat"],
+        "children": [
+            {"label": "Messages", "url": "chat:home", "default": True},
+            {"label": "New chat", "url": "chat:home", "query": "compose=1"},
+        ],
+    },
+    {
         "code": "me",
         "label": "Me",
         "icon": "user",

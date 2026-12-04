@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.expenses",
     "apps.hiring",
     "apps.engage",
+    "apps.chat",
     "apps.helpdesk",
     "apps.assets",
     "apps.psa",

@@ -382,6 +382,7 @@ def employee_detail(request, code):
         "document_types": DocumentType.objects.all(),
         "addresses": employee.addresses.all(),
         "contacts": employee.emergency_contacts.all(),
+        "can_message": bool(current_employee(request.user) and current_employee(request.user).pk != employee.pk and employee.employment_status != "exited"),
     }
     if current == "documents":
         context["documents"] = employee.documents.select_related("document_type")

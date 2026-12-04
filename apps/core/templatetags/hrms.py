@@ -8,6 +8,7 @@ register = template.Library()
 ICONS = {
     "home": '<path d="M4 11.5 12 4l8 7.5"/><path d="M7 10.5V20h10v-9.5"/>',
     "inbox": '<path d="M3 12h4l2 3h6l2-3h4"/><path d="M4 6h16v12H4z"/>',
+    "chat": '<path d="M5 6h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>',
     "user": '<circle cx="12" cy="8" r="3"/><path d="M5 19c1.5-3 3.8-4.5 7-4.5S17.5 16 19 19"/>',
     "team": '<circle cx="8" cy="9" r="2.4"/><circle cx="16" cy="9" r="2.4"/><path d="M3.5 18c.8-2.4 2.4-3.5 4.5-3.5s3.7 1.1 4.5 3.5M12 18c.8-2.4 2.4-3.5 4.5-3.5 2 0 3.6 1.1 4.5 3.5"/>',
     "org": '<path d="M4 7h6v5H4zM14 7h6v5h-6zM9 16h6v4H9z"/><path d="M7 12v2.5h10V12M12 14.5V16"/>',

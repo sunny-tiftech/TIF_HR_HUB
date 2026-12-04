@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% if missing_profile %}
+<section class="card">
+  <h1>Chat</h1>
+  <p>Your login is not linked to an employee profile, so there is nobody to message as.</p>
+</section>
+{% else %}
+<div class="chat-app {% if conversation %}is-open{% endif %}">
+  <aside class="chat-list">
+    <div class="chat-list-head">
+      <h1>Chat</h1>
+      {% if compose %}
+        <a class="btn btn-ghost btn-tiny" href="{% url 'chat:home' %}">Messages</a>
+      {% else %}
+        <a class="btn btn-tiny" href="{% url 'chat:home' %}?compose=1">New chat</a>
+      {% endif %}
+    </div>
+    {% if compose %}
+      <form class="chat-find" method="get" action="{% url 'chat:home' %}">
+        <input type="hidden" name="compose" value="1">
+        <input class="input" type="search" name="q" value="{{ query }}" placeholder="Search name, title, or email" autofocus>
+      </form>
+      <ul class="chat-people">
+        {% for person in people %}
+          <li>
+            <a href="{% url 'chat:start' person.pk %}">
+              <span class="avatar" style="background: {{ person.pk|avatar_color }}">{{ person.full_name|initials }}</span>
+              <span>
+                <strong>{{ person.full_name }}</strong>
+                <small>{{ person.designation.name }} · {{ person.department.name }}</small>
+              </span>
+            </a>
+          </li>
+        {% empty %}
+          <li class="chat-empty">No one matches that search.</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <ul class="chat-people">
+        {% for row in rows %}
+          <li>
+            <a class="{% if conversation.pk == row.conversation.pk %}is-active{% endif %}" href="{% url 'chat:thread' row.conversation.pk %}">
+              <span class="avatar" style="background: {{ row.other.pk|avatar_color }}">{{ row.other.full_name|initials }}</span>
+              <span class="chat-preview">
+                <strong>{{ row.other.full_name }}</strong>
+                <small>{% if row.mine %}You: {% endif %}{{ row.preview }}</small>
+              </span>
+              {% if row.unread %}<b class="chat-unread">{{ row.unread }}</b>{% endif %}
+            </a>
+          </li>
+        {% empty %}
+          <li class="chat-empty">No conversations yet. Start one with New chat.</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </aside>
+  <section class="chat-thread">
+    {% if other %}
+      <header class="chat-thread-head">
+        <a class="chat-back" href="{% url 'chat:home' %}">Back</a>
+        <span class="avatar" style="background: {{ other.pk|avatar_color }}">{{ other.full_name|initials }}</span>
+        <div>
+          <strong>{{ other.full_name }}</strong>
+          <small>{{ other.designation.name }} · {{ other.department.name }}</small>
+        </div>
+      </header>
+      <div class="chat-log" id="chat-log" data-poll="{% url 'chat:poll' conversation.pk %}">
+        {% for item in thread %}
+          <div class="bubble {% if item.mine %}mine{% endif %}" data-id="{{ item.id }}">
+            <p>{{ item.body }}</p>
+            <time>{{ item.time }}</time>
+          </div>
+        {% empty %}
+          <p class="chat-empty" id="chat-placeholder">Say hello to {{ other.first_name }}.</p>
+        {% endfor %}
+      </div>
+      <form class="chat-compose" method="post" action="{% url 'chat:thread' conversation.pk %}">
+        {% csrf_token %}
+        <input class="input" name="body" maxlength="2000" required placeholder="Write a message" autocomplete="off">
+        <button class="btn" type="submit">Send</button>
+      </form>
+    {% elif compose %}
+      <div class="chat-blank">
+        <h2>Start a conversation</h2>
+        <p>Pick someone from the list. The thread stays between the two of you.</p>
+      </div>
+    {% else %}
+      <div class="chat-blank">
+        <h2>Messages</h2>
+        <p>Choose a conversation, or start a new one with someone at TIF Technologies.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+<script>
+(function () {
+  const log = document.getElementById("chat-log");
+  if (!log) return;
+  log.scrollTop = log.scrollHeight;
+  const last = log.querySelector(".bubble:last-child");
+  let after = last ? last.dataset.id : "0";
+  const token = new URLSearchParams(location.search).get("t") || sessionStorage.getItem("tif_t");
+  const poll = () => {
+    const url = new URL(log.dataset.poll, location.origin);
+    url.searchParams.set("after", after);
+    if (token) url.searchParams.set("t", token);
+    fetch(url.pathname + url.search, { credentials: "same-origin" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (!data || !data.messages.length) return;
+        const placeholder = document.getElementById("chat-placeholder");
+        if (placeholder) placeholder.remove();
+        data.messages.forEach((item) => {
+          if (log.querySelector('[data-id="' + item.id + '"]')) return;
+          const node = document.createElement("div");
+          node.className = "bubble" + (item.mine ? " mine" : "");
+          node.dataset.id = item.id;
+          const text = document.createElement("p");
+          text.textContent = item.body;
+          const time = document.createElement("time");
+          time.textContent = item.time;
+          node.append(text, time);
+          log.append(node);
+          after = item.id;
+        });
+        log.scrollTop = log.scrollHeight;
+      })
+      .catch(() => {});
+  };
+  setInterval(poll, 4000);
+})();
+</script>
+{% endblock %}
