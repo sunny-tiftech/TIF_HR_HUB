@@ -2,26 +2,6 @@
 {% block content %}
 {% include "includes/page_head.html" %}
 <div class="polls-page">
-  <input class="hide" type="checkbox" id="open-poll">
-  <div class="page-tools">
-    <label class="btn" for="open-poll">Create poll</label>
-  </div>
-  <form class="form-card poll-form" method="post">
-    {% csrf_token %}
-    <input type="hidden" name="kind" value="poll">
-    <h2>Create poll</h2>
-    <label>Question <textarea class="input" name="question" rows="3" placeholder="Ask the organization a question" required></textarea></label>
-    <label>Option 1 <input class="input" name="option" required></label>
-    <label>Option 2 <input class="input" name="option" required></label>
-    <label>Option 3 <input class="input" name="option" placeholder="Optional"></label>
-    <label>Option 4 <input class="input" name="option" placeholder="Optional"></label>
-    <label>Closes <input class="input" type="date" name="closes_on" value="{{ poll_closes|date:'Y-m-d' }}" required></label>
-    <div class="composer-actions">
-      <label class="btn btn-ghost" for="open-poll">Cancel</label>
-      <button class="btn" type="submit">Post poll</button>
-    </div>
-  </form>
-
   <div class="poll-report">
     <form class="poll-options" method="get">
       <header><span>Options</span><a href="{% url 'engage:polls' %}">Reset</a></header>

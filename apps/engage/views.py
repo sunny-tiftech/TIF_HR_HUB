@@ -34,16 +34,8 @@ def wall(request):
                 messages.success(request, "Posted to the wall.")
             else:
                 messages.error(request, "Write something before posting.")
-        elif kind == "poll":
-            _save_poll(request, me, on_wall=True)
-        elif kind == "praise":
-            recipient = Employee.objects.filter(pk=request.POST.get("recipient")).exclude(employment_status="exited").first()
-            message = request.POST.get("message", "").strip()
-            if recipient and message:
-                Praise.objects.create(author=me, recipient=recipient, badge_id=request.POST.get("badge") or None, message=message)
-                messages.success(request, "Praise shared.")
-            else:
-                messages.error(request, "Choose a person and write the praise.")
+        elif kind in {"poll", "praise"}:
+            messages.error(request, "Polls and praise are managed from admin.")
         elif kind == "comment":
             body = request.POST.get("body", "").strip()
             if body:
@@ -116,7 +108,10 @@ def polls(request):
     me = current_employee(request.user)
     if request.method == "POST" and me:
         if request.POST.get("kind") == "poll":
-            _save_poll(request, me)
+            if request.user.is_staff:
+                _save_poll(request, me)
+            else:
+                messages.error(request, "Polls are managed from admin.")
             return redirect("engage:polls")
         option = get_object_or_404(PollOption, pk=request.POST.get("option"))
         if option.poll.closes_on < timezone.localdate():
@@ -189,21 +184,16 @@ def _day(value, fallback):
 @login_required
 def praise(request):
     if request.method == "POST":
-        me = current_employee(request.user)
-        Praise.objects.create(author=me, recipient=Employee.objects.get(pk=request.POST.get("recipient")), badge_id=request.POST.get("badge") or None, message=request.POST.get("message", ""))
-        messages.success(request, "Praise shared.")
+        messages.error(request, "Praise is managed from admin.")
         return redirect("engage:praise")
     rows = [{"cells": [plain(p.author.full_name), plain(p.recipient.full_name), plain(p.badge.name if p.badge else "—"), plain(p.message)]} for p in Praise.objects.select_related("author", "recipient", "badge")]
-    return render_module(request, title="Praise", nav="engage", crumbs=["Engage", "Praise"], columns=["From", "To", "Badge", "Message"], rows=rows, intro="Public recognition. Badges are a catalogue, not a free-text tag.", actions=[{"label": "Give praise", "href": reverse("engage:praise_new")}])
+    return render_module(request, title="Praise", nav="engage", crumbs=["Engage", "Praise"], columns=["From", "To", "Badge", "Message"], rows=rows, intro="Public recognition. Polls and praise are added from admin.")
 
 
 @login_required
 def praise_new(request):
-    return render(request, "ui/form.html", {"page_title": "Give praise", "crumbs": ["Engage", "Praise"], "submit_label": "Share", "cancel_href": reverse("engage:praise"), "post_to": reverse("engage:praise"), "manual": True, "fields": [
-        {"name": "recipient", "label": "Who", "options": [(e.pk, e.full_name) for e in Employee.objects.exclude(employment_status="exited")]},
-        {"name": "badge", "label": "Badge", "options": [(b.pk, b.name) for b in Badge.objects.all()]},
-        {"name": "message", "label": "Message", "textarea": True},
-    ]})
+    messages.error(request, "Praise is managed from admin.")
+    return redirect("engage:praise")
 
 
 @login_required

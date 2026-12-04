@@ -1,13 +1,5 @@
 <div class="composer">
   <input class="composer-switch switch-post" type="radio" name="compose-{{ prefix }}" id="{{ prefix }}-post" checked>
-  <input class="composer-switch switch-poll" type="radio" name="compose-{{ prefix }}" id="{{ prefix }}-poll">
-  <input class="composer-switch switch-praise" type="radio" name="compose-{{ prefix }}" id="{{ prefix }}-praise">
-  <div class="composer-tabs">
-    <label for="{{ prefix }}-post"><span class="composer-ico" aria-hidden="true">✎</span> Post</label>
-    <label for="{{ prefix }}-poll"><span class="composer-ico" aria-hidden="true">▦</span> Poll</label>
-    <label for="{{ prefix }}-praise"><span class="composer-ico" aria-hidden="true">🏆</span> Praise</label>
-  </div>
-
   <form class="composer-pane is-post" method="post" action="{% url 'engage:wall' %}">
     {% csrf_token %}
     <input type="hidden" name="kind" value="post">
@@ -29,58 +21,6 @@
         <select class="input" name="audience">
           <option value="organization">Organization</option>
         </select>
-      </label>
-      <div class="composer-actions">
-        <button class="btn btn-ghost" type="reset">Cancel</button>
-        <button class="btn take-post" type="submit">Post</button>
-      </div>
-    </div>
-  </form>
-
-  <form class="composer-pane is-poll" method="post" action="{% url 'engage:wall' %}">
-    {% csrf_token %}
-    <input type="hidden" name="kind" value="poll">
-    <input type="hidden" name="next" value="{{ next }}">
-    <textarea class="composer-text" name="question" rows="3" placeholder="Ask the organization a question" required></textarea>
-    <label class="poll-option">Option 1 <input class="input" name="option" required></label>
-    <label class="poll-option">Option 2 <input class="input" name="option" required></label>
-    <label class="poll-option">Option 3 <input class="input" name="option" placeholder="Optional"></label>
-    <label class="poll-option">Closes <input class="input" type="date" name="closes_on" value="{{ poll_closes|date:'Y-m-d' }}" required></label>
-    <div class="composer-foot">
-      <label class="posting-to">Posting to
-        <select class="input" name="audience"><option value="organization">Organization</option></select>
-      </label>
-      <div class="composer-actions">
-        <button class="btn btn-ghost" type="reset">Cancel</button>
-        <button class="btn take-post" type="submit">Post</button>
-      </div>
-    </div>
-  </form>
-
-  <form class="composer-pane is-praise" method="post" action="{% url 'engage:wall' %}">
-    {% csrf_token %}
-    <input type="hidden" name="kind" value="praise">
-    <input type="hidden" name="next" value="{{ next }}">
-    <label class="poll-option">Who
-      <select class="input" name="recipient" required>
-        <option value="">Choose a person</option>
-        {% for person in colleagues %}
-          <option value="{{ person.pk }}">{{ person.full_name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label class="poll-option">Badge
-      <select class="input" name="badge">
-        <option value="">No badge</option>
-        {% for badge in badges %}
-          <option value="{{ badge.pk }}">{{ badge.name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <textarea class="composer-text" name="message" rows="3" placeholder="Say what they did well" required></textarea>
-    <div class="composer-foot">
-      <label class="posting-to">Posting to
-        <select class="input" name="audience"><option value="organization">Organization</option></select>
       </label>
       <div class="composer-actions">
         <button class="btn btn-ghost" type="reset">Cancel</button>
