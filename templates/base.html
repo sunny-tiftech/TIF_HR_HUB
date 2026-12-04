@@ -8,7 +8,7 @@
   <link rel="icon" href="{% static 'brand/favicon.ico' %}" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'brand/favicon-32.png' %}">
   <link rel="apple-touch-icon" href="{% static 'brand/apple-touch-icon.png' %}">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=91">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=92">
 </head>
 <body>
   <div class="app">
@@ -58,6 +58,7 @@
         {% block content %}{% endblock %}
         </div>
       </div>
+      <footer class="site-footer">Powered by TIF Technologies Pvt. Ltd.</footer>
     </div>
   </div>
   {% if me and active_module.code != "chat" %}
