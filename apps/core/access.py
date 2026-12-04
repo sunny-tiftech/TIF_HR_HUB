@@ -42,6 +42,49 @@ def require(request, *codes):
     raise PermissionDenied("Your role does not include this section.")
 
 
+def role_codes(user):
+    if not getattr(user, "is_authenticated", False):
+        return set()
+    cached = getattr(user, "_hrms_roles", None)
+    if cached is not None:
+        return cached
+    from apps.accounts.models import UserRole
+
+    codes = set(UserRole.objects.filter(user=user).values_list("role__code", flat=True))
+    user._hrms_roles = codes
+    return codes
+
+
+def data_scope(user):
+    """own for an employee login, team for a manager, all for an admin."""
+    if not getattr(user, "is_authenticated", False):
+        return "own"
+    if user.is_superuser:
+        return "all"
+    roles = role_codes(user)
+    if roles & {"global_admin", "hr_manager", "executive", "payroll_admin", "finance"}:
+        return "all"
+    if "manager" in roles:
+        return "team"
+    return "own"
+
+
+def visible_people(user):
+    from django.db.models import Q
+
+    from apps.people.models import Employee
+
+    scope = data_scope(user)
+    if scope == "all":
+        return Employee.objects.all()
+    me = current_employee(user)
+    if me is None:
+        return Employee.objects.none()
+    if scope == "team":
+        return Employee.objects.filter(Q(pk=me.pk) | Q(manager=me))
+    return Employee.objects.filter(pk=me.pk)
+
+
 def current_employee(user):
     if not getattr(user, "is_authenticated", False):
         return None

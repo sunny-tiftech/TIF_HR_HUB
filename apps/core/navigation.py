@@ -203,6 +203,7 @@ NAV = [
         "icon": "box",
         "url": "assets:register",
         "perm": "assets.view",
+        "hide_scopes": ["own"],
         "match_namespaces": ["assets"],
         "children": [
             {"label": "Summary", "url": "assets:register"},
@@ -233,6 +234,7 @@ NAV = [
         "icon": "receipt",
         "url": "expenses:mine",
         "match_namespaces": ["expenses"],
+        "hide_scopes": ["own"],
         "children": [
             {"label": "Waiting For Approval", "url": "expenses:mine"},
             {"label": "Approved Claims", "url": "expenses:mine", "query": "tab=approved"},

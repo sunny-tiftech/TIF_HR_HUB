@@ -18,7 +18,7 @@ from apps.assets.models import (
     AssetType,
     AssetUnavailableReason,
 )
-from apps.core.access import has_perm, require
+from apps.core.access import data_scope, has_perm, require, visible_people
 from apps.organization.models import Location
 from apps.people.models import Employee
 
@@ -216,6 +216,12 @@ def workspace(request, home="org"):
         return redirect(f"{home_url}?{query}" if query else home_url)
 
     assets = Asset.objects.select_related("category", "asset_type", "location", "unavailable_reason")
+    scope = data_scope(request.user)
+    people_ids = None if scope == "all" else list(visible_people(request.user).values_list("pk", flat=True))
+    if people_ids is not None:
+        held_ids = AssetAssignment.objects.filter(returned_on__isnull=True, employee_id__in=people_ids).values("asset_id")
+        assets = assets.filter(pk__in=held_ids)
+    owned = assets.all()
     query = (request.GET.get("q") or "").strip()
     if query:
         assets = assets.filter(Q(name__icontains=query) | Q(tag__icontains=query) | Q(category__name__icontains=query))
@@ -232,29 +238,45 @@ def workspace(request, home="org"):
     if status:
         assets = assets.filter(status=status)
     active_assignments = AssetAssignment.objects.filter(returned_on__isnull=True).select_related("asset__category", "asset__asset_type", "employee__department", "employee__location")
-    categories = AssetCategory.objects.annotate(type_count=Count("types"), asset_count=Count("assets"))
+    if people_ids is not None:
+        active_assignments = active_assignments.filter(employee_id__in=people_ids)
+    if people_ids is None:
+        categories = AssetCategory.objects.annotate(type_count=Count("types"), asset_count=Count("assets"))
+    else:
+        categories = AssetCategory.objects.annotate(type_count=Count("types"), asset_count=Count("assets", filter=Q(assets__in=owned), distinct=True))
     selected_category = categories.filter(pk=request.GET.get("folder") or 0).first() or categories.first()
     bars = []
     max_count = 1
     for category in AssetCategory.objects.all():
-        counts = {key: category.assets.filter(condition=key, status=Asset.Status.IN_STOCK).count() for key in ("excellent", "good", "poor")}
+        stock = category.assets.filter(status=Asset.Status.IN_STOCK)
+        if people_ids is not None:
+            stock = stock.filter(pk__in=assets.values("pk"))
+        counts = {key: stock.filter(condition=key).count() for key in ("excellent", "good", "poor")}
         total = sum(counts.values())
         max_count = max(max_count, total)
         bars.append({"name": category.name, "total": total, **counts})
     assigned_bars = []
     assigned_max = 1
     for category in AssetCategory.objects.all():
-        counts = {key: AssetAssignment.objects.filter(returned_on__isnull=True, asset__category=category, asset__condition=key).count() for key in ("excellent", "good", "poor")}
+        held = AssetAssignment.objects.filter(returned_on__isnull=True, asset__category=category)
+        if people_ids is not None:
+            held = held.filter(employee_id__in=people_ids)
+        counts = {key: held.filter(asset__condition=key).count() for key in ("excellent", "good", "poor")}
         total = sum(counts.values())
         assigned_max = max(assigned_max, total)
         assigned_bars.append({"name": category.name, "total": total, **counts})
     holders = []
-    for employee in Employee.objects.filter(asset_assignments__returned_on__isnull=True).distinct().select_related("department", "location"):
+    holder_qs = Employee.objects.filter(asset_assignments__returned_on__isnull=True).distinct().select_related("department", "location")
+    if people_ids is not None:
+        holder_qs = holder_qs.filter(pk__in=people_ids)
+    for employee in holder_qs:
         held = [row for row in active_assignments if row.employee_id == employee.id]
         if query and query.lower() not in employee.full_name.lower() and query.lower() not in employee.employee_code.lower():
             continue
         holders.append({"employee": employee, "assets": held})
     requests = AssetRequest.objects.select_related("employee__department", "employee__location", "category")
+    if people_ids is not None:
+        requests = requests.filter(employee_id__in=people_ids)
     if query:
         requests = requests.filter(Q(employee__first_name__icontains=query) | Q(employee__last_name__icontains=query) | Q(reason__icontains=query))
     request_state = request.GET.get("state") or "pending"
@@ -283,24 +305,28 @@ def workspace(request, home="org"):
         "max_count": max_count,
         "assigned_bars": assigned_bars,
         "assigned_max": assigned_max,
-        "total": Asset.objects.count(),
-        "available": Asset.objects.filter(status=Asset.Status.IN_STOCK).count(),
-        "assigned_count": Asset.objects.filter(status=Asset.Status.ASSIGNED).count(),
-        "unavailable": Asset.objects.filter(status=Asset.Status.UNAVAILABLE).count(),
+        "total": owned.count(),
+        "available": owned.filter(status=Asset.Status.IN_STOCK).count(),
+        "assigned_count": owned.filter(status=Asset.Status.ASSIGNED).count(),
+        "unavailable": owned.filter(status=Asset.Status.UNAVAILABLE).count(),
         "holders": holders,
         "pending_requests": requests.filter(status=AssetRequest.Status.PENDING),
         "closed_requests": requests.exclude(status=AssetRequest.Status.PENDING),
         "request_state": request_state,
         "pending_acks": active_assignments.filter(acknowledged_on__isnull=True),
-        "done_acks": AssetAssignment.objects.filter(acknowledged_on__isnull=False).select_related("asset", "employee"),
+        "done_acks": AssetAssignment.objects.filter(acknowledged_on__isnull=False).select_related("asset", "employee").filter(employee_id__in=people_ids) if people_ids is not None else AssetAssignment.objects.filter(acknowledged_on__isnull=False).select_related("asset", "employee"),
         "query": query,
         "category_id": category_id,
         "type_id": type_id,
         "condition": condition,
         "status": status,
-        "report_rows": AssetCategory.objects.annotate(
-            total=Count("assets"),
-            available=Count("assets", filter=Q(assets__status=Asset.Status.IN_STOCK)),
-            assigned=Count("assets", filter=Q(assets__status=Asset.Status.ASSIGNED)),
-        ),
+        "report_rows": [
+            {
+                "name": category.name,
+                "total": owned.filter(category=category).count(),
+                "available": owned.filter(category=category, status=Asset.Status.IN_STOCK).count(),
+                "assigned": owned.filter(category=category, status=Asset.Status.ASSIGNED).count(),
+            }
+            for category in AssetCategory.objects.all()
+        ],
     })

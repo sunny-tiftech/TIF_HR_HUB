@@ -869,7 +869,15 @@ def _claim_row(claim):
 def expenses(request, home="team"):
     me = current_employee(request.user)
     if home == "desk":
-        people = list(Employee.objects.select_related("department", "designation", "location", "business_unit", "cost_center"))
+        from apps.core.access import data_scope, visible_people
+
+        scope = data_scope(request.user)
+        if scope == "own":
+            return redirect("me:expenses")
+        if scope == "team":
+            people = list(_reports(request).select_related("department", "designation", "location", "business_unit", "cost_center"))
+        else:
+            people = list(visible_people(request.user).select_related("department", "designation", "location", "business_unit", "cost_center"))
     else:
         people = list(_reports(request).select_related("department", "designation", "location", "business_unit", "cost_center"))
     ids = [person.id for person in people]

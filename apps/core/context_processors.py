@@ -1,6 +1,6 @@
 from django.urls import reverse
 
-from apps.core.access import current_employee, has_perm, perm_codes
+from apps.core.access import current_employee, data_scope, has_perm, perm_codes
 from apps.core.navigation import NAV
 from apps.organization.models import Company
 
@@ -47,12 +47,15 @@ def _module_active(request, item):
 def shell(request):
     employee = current_employee(request.user) if request.user.is_authenticated else None
     codes = perm_codes(request.user) if request.user.is_authenticated else set()
+    scope = data_scope(request.user) if request.user.is_authenticated else "own"
     has_team = bool(employee and employee.direct_reports.exists()) if employee else False
     company = Company.objects.first() if request.user.is_authenticated else None
     navigation = []
     active = None
     for item in NAV:
         if item.get("perm") and item["perm"] not in codes and not request.user.is_superuser:
+            continue
+        if scope in item.get("hide_scopes", []):
             continue
         if item.get("require_team") and not has_team:
             continue
