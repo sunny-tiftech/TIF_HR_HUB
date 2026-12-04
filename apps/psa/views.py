@@ -9,12 +9,25 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.models import UserRole
 from apps.core.access import can_act, current_employee, has_perm, require
 from apps.core.http import safe_next
 from apps.core.money import dmy
 from apps.core.present import plain, render_module, status
 from apps.people.models import Employee
 from apps.psa.models import Client, Project, ProjectMember, Timesheet, TimesheetEntry
+
+
+def _can_manage_projects(user):
+    if user.is_superuser:
+        return True
+    roles = set(UserRole.objects.filter(user=user).values_list("role__code", flat=True))
+    return bool(roles - {"employee"})
+
+
+def _manage_or_deny(request):
+    if not _can_manage_projects(request.user):
+        raise PermissionDenied("Employees cannot add clients or projects.")
 
 
 def _week_start(day=None):
@@ -26,12 +39,14 @@ def _week_start(day=None):
 def clients(request):
     require(request, "psa.view")
     rows = [{"cells": [plain(c.name), plain(c.code), plain(c.contact_name or "—"), plain(c.contact_email or "—"), plain(c.projects.count())]} for c in Client.objects.all()]
-    return render_module(request, title="Clients", nav="projects", crumbs=["Projects", "Clients"], columns=["Client", "Code", "Contact", "Email", "Projects"], rows=rows, intro="Clients that projects and timesheets bill against.", actions=[{"label": "Add client", "href": reverse("psa:client_new")}])
+    actions = [{"label": "Add client", "href": reverse("psa:client_new")}] if _can_manage_projects(request.user) else []
+    return render_module(request, title="Clients", nav="projects", crumbs=["Projects", "Clients"], columns=["Client", "Code", "Contact", "Email", "Projects"], rows=rows, intro="Clients that projects and timesheets bill against.", actions=actions)
 
 
 @login_required
 def client_new(request):
     require(request, "psa.view")
+    _manage_or_deny(request)
     if request.method == "POST":
         name = (request.POST.get("name") or "").strip()
         code = (request.POST.get("code") or "").strip().upper()
@@ -64,12 +79,14 @@ def client_new(request):
 def projects(request):
     require(request, "psa.view")
     rows = [{"cells": [plain(p.name, reverse("psa:project", args=[p.pk])), plain(p.code), plain(p.client.name), plain(p.manager.full_name), plain(dmy(p.start_date)), status(p.status)]} for p in Project.objects.select_related("client", "manager")]
-    return render_module(request, title="Projects", nav="projects", crumbs=["Projects", "Projects"], columns=["Project", "Code", "Client", "Manager", "Start", "Status"], rows=rows, intro="Delivery work people log time against.", actions=[{"label": "Add project", "href": reverse("psa:project_new")}])
+    actions = [{"label": "Add project", "href": reverse("psa:project_new")}] if _can_manage_projects(request.user) else []
+    return render_module(request, title="Projects", nav="projects", crumbs=["Projects", "Projects"], columns=["Project", "Code", "Client", "Manager", "Start", "Status"], rows=rows, intro="Delivery work people log time against.", actions=actions)
 
 
 @login_required
 def project_new(request):
     require(request, "psa.view")
+    _manage_or_deny(request)
     clients = Client.objects.all()
     managers = Employee.objects.exclude(employment_status=Employee.Status.EXITED).order_by("first_name", "last_name")
     if request.method == "POST":
