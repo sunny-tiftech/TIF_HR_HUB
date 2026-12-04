@@ -70,16 +70,18 @@ def labels(request):
         assets = assets.filter(tag=tag)
     elif folder:
         assets = assets.filter(category_id=folder)
+    from_assets = request.GET.get("from") == "assets"
+    home = reverse("assets:register") if from_assets else reverse("people:org_assets")
     return render(request, "assets/labels.html", {
         "page_title": "Asset QR labels",
-        "crumbs": ["Org", "Assets", "QR labels"],
+        "crumbs": ["Assets", "QR labels"] if from_assets else ["Org", "Assets", "QR labels"],
         "assets": assets[:200],
-        "back": f"{reverse('people:org_assets')}?tab=list" + (f"&folder={folder}" if folder else ""),
+        "back": f"{home}?tab=list" + (f"&folder={folder}" if folder else ""),
     })
 
 
 @login_required
-def workspace(request):
+def workspace(request, home="org"):
     require(request, "assets.view")
     tab = request.GET.get("tab") or "summary"
     if tab not in {key for key, _ in TABS}:
@@ -206,10 +208,12 @@ def workspace(request):
             asset_type = get_object_or_404(AssetType, pk=request.POST.get("asset_type"))
             asset_type.requestable = request.POST.get("allowed") == "yes"
             asset_type.save(update_fields=["requestable", "updated_at"])
+        home_url = reverse("assets:register") if home == "assets" else reverse("people:org_assets")
         if label_tag:
-            return redirect(f"{reverse('people:asset_labels')}?tag={label_tag}")
+            origin = "&from=assets" if home == "assets" else ""
+            return redirect(f"{reverse('people:asset_labels')}?tag={label_tag}{origin}")
         query = request.GET.urlencode()
-        return redirect(f"{reverse('people:org_assets')}?{query}" if query else reverse("people:org_assets"))
+        return redirect(f"{home_url}?{query}" if query else home_url)
 
     assets = Asset.objects.select_related("category", "asset_type", "location", "unavailable_reason")
     query = (request.GET.get("q") or "").strip()
@@ -256,7 +260,8 @@ def workspace(request):
     request_state = request.GET.get("state") or "pending"
     return render(request, "assets/org_assets.html", {
         "page_title": "Assets",
-        "crumbs": ["Org", "Assets"],
+        "crumbs": ["Assets"] if home == "assets" else ["Org", "Assets"],
+        "asset_home": home,
         "tabs": [{"key": key, "label": label, "href": f"?tab={key}", "active": tab == key} for key, label in TABS],
         "tab": tab,
         "tab_menu": True,

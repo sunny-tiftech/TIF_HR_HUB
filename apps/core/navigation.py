@@ -206,10 +206,14 @@ NAV = [
         "perm": "assets.view",
         "match_namespaces": ["assets"],
         "children": [
-            {"label": "Register", "url": "assets:register"},
-            {"label": "Assignments", "url": "assets:assignments"},
-            {"label": "Categories", "url": "assets:categories"},
-            {"label": "Requests", "url": "assets:requests"},
+            {"label": "Summary", "url": "assets:register"},
+            {"label": "Assigned assets", "url": "assets:register", "query": "tab=assigned"},
+            {"label": "Asset requests", "url": "assets:register", "query": "tab=requests"},
+            {"label": "Asset acknowledgement", "url": "assets:register", "query": "tab=acknowledgement"},
+            {"label": "Asset list", "url": "assets:register", "query": "tab=list"},
+            {"label": "Asset categories & asset types", "url": "assets:register", "query": "tab=categories"},
+            {"label": "Reports", "url": "assets:register", "query": "tab=reports"},
+            {"label": "Settings", "url": "assets:register", "query": "tab=settings"},
         ],
     },
     {

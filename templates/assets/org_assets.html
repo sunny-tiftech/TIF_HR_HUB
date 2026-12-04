@@ -182,7 +182,7 @@
     <header>
       <h2>{% if selected_category %}{{ selected_category.name }}{% else %}Assets{% endif %}</h2>
       <div class="table-actions">
-        {% if selected_category %}<a class="btn btn-ghost" href="{% url 'people:asset_labels' %}?folder={{ selected_category.pk }}">Print QR labels</a>{% endif %}
+        {% if selected_category %}<a class="btn btn-ghost" href="{% url 'people:asset_labels' %}?folder={{ selected_category.pk }}{% if asset_home == 'assets' %}&amp;from=assets{% endif %}">Print QR labels</a>{% endif %}
         {% if manage %}<label class="btn" for="open-asset">Add asset</label><label class="btn btn-ghost" for="open-import">Import</label>{% endif %}
       </div>
     </header>
@@ -200,7 +200,7 @@
           {% for asset in assets %}
             {% if not selected_category or asset.category_id == selected_category.pk %}
             <tr>
-              <td><a class="asset-qr" href="{% url 'people:asset_labels' %}?tag={{ asset.tag }}" title="Print QR for {{ asset.tag }}">{{ asset.qr_svg }}</a></td>
+              <td><a class="asset-qr" href="{% url 'people:asset_labels' %}?tag={{ asset.tag }}{% if asset_home == 'assets' %}&amp;from=assets{% endif %}" title="Print QR for {{ asset.tag }}">{{ asset.qr_svg }}</a></td>
               <td>{{ asset.name }}</td>
               <td>{{ asset.tag }}</td>
               <td>{{ asset.get_condition_display }}</td>
