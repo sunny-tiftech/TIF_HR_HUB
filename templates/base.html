@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ page_title|default:"Home" }} · TIF HR HUB{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=85">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=86">
 </head>
 <body>
   <div class="app">
@@ -36,10 +36,7 @@
             <span class="avatar">{{ me.full_name|initials }}</span>
             <span class="who-name">{{ me.full_name }}</span>
           {% endif %}
-          <form method="post" action="{% url 'accounts:logout' %}">
-            {% csrf_token %}
-            <button class="btn btn-ghost btn-tiny" type="submit">Sign out</button>
-          </form>
+          <button class="btn btn-ghost btn-tiny" type="button" id="signout-open">Sign out</button>
         </div>
       </header>
       <div class="stage">
@@ -59,8 +56,24 @@
       </div>
     </div>
   </div>
+  <dialog id="signout-dialog" class="confirm-dialog">
+    <h2>Sign out?</h2>
+    <p>You will leave HR HUB and need to sign in again.</p>
+    <div class="confirm-actions">
+      <form method="dialog">
+        <button class="btn btn-ghost" type="submit">Stay signed in</button>
+      </form>
+      <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button class="btn" type="submit">Sign out</button>
+      </form>
+    </div>
+  </dialog>
   <script src="{% static 'js/app.js' %}?v=5"></script>
   <script>
+    document.getElementById("signout-open")?.addEventListener("click", () => {
+      document.getElementById("signout-dialog")?.showModal();
+    });
     (function () {
       if (location.protocol !== "https:") return;
       var input = document.querySelector("input[name=csrfmiddlewaretoken]");
