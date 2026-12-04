@@ -1,0 +1,105 @@
+<div class="perf-head">
+  <div>
+    <h2>Manage KRAs of
+      <form method="get" class="inline-select">
+        <input type="hidden" name="view" value="manage">
+        <input type="hidden" name="frame" value="{{ frame.code }}">
+        <input type="hidden" name="pane" value="{{ pane }}">
+        <select class="input" name="scope" onchange="this.form.submit()">
+          {% for value, label in scopes %}<option value="{{ value }}" {% if scope == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </form>
+    </h2>
+  </div>
+  <div class="table-actions">
+    <label class="btn btn-ghost" for="open-import">Import kras &amp; kpis</label>
+    {% include "performance/add_button.html" %}
+  </div>
+</div>
+
+<nav class="pane-switch">
+  <a class="{% if pane != 'employees' %}is-on{% endif %}" href="?view=manage&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;pane=kras">KRAs</a>
+  <a class="{% if pane == 'employees' %}is-on{% endif %}" href="?view=manage&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;pane=employees">Employees</a>
+</nav>
+
+{% if pane == "employees" %}
+  <div class="chip-row">
+    <a class="{% if chip == 'all' %}is-on{% endif %}" href="?view=manage&amp;pane=employees&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;chip=all">All employees <b>{{ employee_count }}</b></a>
+    <a class="{% if chip == 'without' %}is-on{% endif %}" href="?view=manage&amp;pane=employees&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;chip=without">Employees without kras <b>{{ without_count }}</b></a>
+    <a class="{% if chip == 'pending' %}is-on{% endif %}" href="?view=manage&amp;pane=employees&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;chip=pending">Employees with kras pending approval <b>{{ status_counts.draft }}</b></a>
+  </div>
+  <form class="filter-bar" method="get">
+    <input type="hidden" name="view" value="manage">
+    <input type="hidden" name="pane" value="employees">
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <input type="hidden" name="chip" value="{{ chip }}">
+    <label>Timeframe<select class="input" name="frame">{% for item in frames %}<option value="{{ item.code }}" {% if frame.code == item.code %}selected{% endif %}>{{ item.code }}</option>{% endfor %}</select></label>
+    <label>Job title<select class="input" name="title"><option value="">All</option>{% for item in titles %}<option {% if request.GET.title == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Reporting manager<select class="input" name="manager"><option value="">All</option>{% for item in managers %}<option {% if request.GET.manager == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Worker type<select class="input" name="worker"><option value="">All</option><option {% if request.GET.worker == "Permanent" %}selected{% endif %}>Permanent</option><option {% if request.GET.worker == "Intern" %}selected{% endif %}>Intern</option><option {% if request.GET.worker == "Contract" %}selected{% endif %}>Contract</option></select></label>
+    <label>Department<select class="input" name="dept"><option value="">All</option>{% for item in departments %}<option {% if request.GET.dept == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Location<select class="input" name="location"><option value="">All</option>{% for item in locations %}<option {% if request.GET.location == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Search<input class="input" type="search" name="q" value="{{ q }}" placeholder="Search"></label>
+    <button class="btn btn-ghost" type="submit">Apply</button>
+  </form>
+  <div class="table-wrap">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th>Employee name</th><th>Department</th><th>Job title</th><th>Reporting manager</th><th>No of KRAs</th><th>KRA</th><th>KPI</th><th>Pending approval</th><th>Worker type</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in overview %}
+          <tr>
+            <td>{% include "performance/person.html" with person=row.person show_code=1 %}</td>
+            <td>{{ row.person.department.name }}</td>
+            <td>{{ row.person.designation.name }}</td>
+            <td>{{ row.person.manager.full_name|default:"—" }}</td>
+            <td>{{ row.total }}</td>
+            <td>{{ row.total }}</td>
+            <td>{{ row.kpis }}</td>
+            <td>{{ row.pending }}</td>
+            <td>{{ row.worker }}</td>
+            <td><a href="?view=manage&amp;pane=employees&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;form=1&amp;owner={{ row.person.pk }}">+ Add new kra</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="10">No employees to show</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="chip-row">
+    <a class="{% if chip == 'all' %}is-on{% endif %}" href="?view=manage&amp;pane=kras&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;chip=all">All kras <b>{{ kra_count }}</b></a>
+    <a class="{% if chip == 'pending' %}is-on{% endif %}" href="?view=manage&amp;pane=kras&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;chip=pending">KRAs pending approval <b>{{ status_counts.draft }}</b></a>
+    <a class="{% if chip == 'unaligned' %}is-on{% endif %}" href="?view=manage&amp;pane=kras&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;chip=unaligned">Unaligned kras <b>{{ unaligned_count }}</b></a>
+    <a class="{% if chip == 'stale' %}is-on{% endif %}" href="?view=manage&amp;pane=kras&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;chip=stale">KRAs not updated <b>{{ status_counts.not_started }}</b></a>
+  </div>
+  <form class="filter-bar" method="get">
+    <input type="hidden" name="view" value="manage"><input type="hidden" name="pane" value="kras"><input type="hidden" name="scope" value="{{ scope }}"><input type="hidden" name="chip" value="{{ chip }}">
+    <label>Timeframe<select class="input" name="frame">{% for item in frames %}<option value="{{ item.code }}" {% if frame.code == item.code %}selected{% endif %}>{{ item.code }}</option>{% endfor %}</select></label>
+    <label>Search<input class="input" type="search" name="q" value="{{ q }}" placeholder="Search"></label>
+    <button class="btn btn-ghost" type="submit">Apply</button>
+  </form>
+  <div class="table-wrap">
+    <table class="grid">
+      <thead><tr><th>Time frame</th><th>Type</th><th>Approval</th><th>Owner</th><th>Progress</th><th>Worker type</th><th>Department</th></tr></thead>
+      <tbody>
+        {% for goal in visible_goals %}
+          <tr>
+            <td>{{ frame.code }}</td>
+            <td>{{ goal.get_kra_type_display }}</td>
+            <td>{% if goal.status == "draft" %}Pending{% else %}Approved{% endif %}</td>
+            <td>{% include "performance/person.html" with person=goal.employee %}</td>
+            <td>{{ goal.progress_percent }}%</td>
+            <td>{{ goal.employee.get_employment_type_display }}</td>
+            <td>{{ goal.employee.department.name }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="empty-band">No kras to show</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}

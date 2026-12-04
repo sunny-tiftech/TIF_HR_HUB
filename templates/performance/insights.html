@@ -1,0 +1,109 @@
+<div class="perf-head">
+  <div>
+    <h2>Employee insights</h2>
+    <p>Gain insights into the objectives of your direct and indirect reports.</p>
+  </div>
+  <form class="insight-tools" method="get">
+    <input type="hidden" name="view" value="insights">
+    <label>Scope
+      <select class="input" name="scope" onchange="this.form.submit()">
+        {% for value, label in scopes %}<option value="{{ value }}" {% if scope == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Timeframe
+      <select class="input" name="frame" onchange="this.form.submit()">
+        {% for item in frames %}<option value="{{ item.code }}" {% if frame.code == item.code %}selected{% endif %}>{{ item.label }}</option>{% endfor %}
+      </select>
+    </label>
+  </form>
+</div>
+
+<section class="insight-metrics">
+  <article><i class="teal"></i><span>Employees</span><strong>{{ employee_count }}</strong></article>
+  <article><i class="blue"></i><span>KRAs</span><strong>{{ kra_count }}</strong></article>
+  <article>
+    <i class="red"></i><span>Employees without kras</span><strong>{{ without_count }}</strong>
+    <form method="post">{% csrf_token %}<input type="hidden" name="op" value="remind"><button type="submit">Remind</button></form>
+  </article>
+  <article><i class="violet"></i><span>Employees kras not updated</span><strong>{{ stale_count }}</strong></article>
+</section>
+
+<section class="insight-charts">
+  <article>
+    <h3>Total kras</h3>
+    {% if kra_count %}<p class="chart-total">{{ kra_count }}</p><p class="muted">In {{ frame.label }}</p>{% else %}<p class="chart-empty">No data to show</p>{% endif %}
+  </article>
+  <article>
+    <h3>KRAs by status</h3>
+    {% if kra_count %}
+      <ul class="status-bars">
+        <li><span>Not started</span><b style="width: {% widthratio status_counts.not_started kra_count 100 %}%"></b><em>{{ status_counts.not_started }}</em></li>
+        <li><span>On track</span><b class="good" style="width: {% widthratio status_counts.on_track kra_count 100 %}%"></b><em>{{ status_counts.on_track }}</em></li>
+        <li><span>Needs attention</span><b class="warn" style="width: {% widthratio status_counts.needs_attention kra_count 100 %}%"></b><em>{{ status_counts.needs_attention }}</em></li>
+        <li><span>At risk</span><b class="bad" style="width: {% widthratio status_counts.at_risk kra_count 100 %}%"></b><em>{{ status_counts.at_risk }}</em></li>
+        <li><span>Closed</span><b class="closed" style="width: {% widthratio status_counts.closed kra_count 100 %}%"></b><em>{{ status_counts.closed }}</em></li>
+      </ul>
+    {% else %}<p class="chart-empty">No data to show</p>{% endif %}
+  </article>
+  <article>
+    <h3>Unaligned kras</h3>
+    {% if unaligned_count %}<p class="chart-total">{{ unaligned_count }}</p><p class="muted">KRAs with no parent objective</p>{% else %}<p class="chart-empty">No data to show</p>{% endif %}
+  </article>
+</section>
+
+<section class="overview-block">
+  <div class="overview-head">
+    <h3>Employee overview</h3>
+    <div>
+      <a class="{% if request.GET.board != 'kpi' %}is-on{% endif %}" href="?view=insights&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;q={{ q }}">KRA overview</a>
+      <a class="{% if request.GET.board == 'kpi' %}is-on{% endif %}" href="?view=insights&amp;scope={{ scope }}&amp;frame={{ frame.code }}&amp;board=kpi&amp;q={{ q }}">KPI overview</a>
+      <form method="get">
+        <input type="hidden" name="view" value="insights">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <input type="hidden" name="frame" value="{{ frame.code }}">
+        {% if request.GET.board %}<input type="hidden" name="board" value="{{ request.GET.board }}">{% endif %}
+        <input class="input" type="search" name="q" value="{{ q }}" placeholder="Search">
+      </form>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          {% if request.GET.board == "kpi" %}
+            <th>Total KPIs</th><th>Not started</th><th>On track</th><th>Needs attention</th><th>At risk</th><th>Closed</th>
+          {% else %}
+            <th>Total KRAs</th><th>Unaligned KRAs</th><th>Not started</th><th>On track</th><th>Needs attention</th><th>At risk</th><th>Closed</th><th>Progress</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in overview %}
+          <tr>
+            <td>{% include "performance/person.html" with person=row.person %}</td>
+            {% if request.GET.board == "kpi" %}
+              <td>{{ row.kpis }}</td>
+              <td>{{ row.kpi_counts.not_started }}</td>
+              <td>{{ row.kpi_counts.on_track }}</td>
+              <td>{{ row.kpi_counts.needs_attention }}</td>
+              <td>{{ row.kpi_counts.at_risk }}</td>
+              <td>{{ row.kpi_counts.closed }}</td>
+            {% else %}
+              <td>{{ row.total }}</td>
+              <td>{{ row.unaligned }}</td>
+              <td>{{ row.counts.not_started }}</td>
+              <td>{{ row.counts.on_track }}</td>
+              <td>{{ row.counts.needs_attention }}</td>
+              <td>{{ row.counts.at_risk }}</td>
+              <td>{{ row.counts.closed }}</td>
+              <td>{{ row.progress }}%</td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="9">No employees in this view.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

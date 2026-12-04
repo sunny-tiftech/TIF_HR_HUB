@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+<div class="perf-hub kra-screen">
+  <input class="hide" type="radio" name="kra-panel" id="kra-closed" {% if not open_panel %}checked{% endif %}>
+  <input class="hide" type="radio" name="kra-panel" id="open-kra" {% if open_panel == "kra" %}checked{% endif %}>
+  <input class="hide" type="radio" name="kra-panel" id="open-import" {% if open_panel == "import" %}checked{% endif %}>
+  <input class="hide" type="radio" name="kra-panel" id="open-meet" {% if open_panel == "meet" %}checked{% endif %}>
+  <input class="hide" type="radio" name="kra-panel" id="open-template" {% if open_panel == "template" %}checked{% endif %}>
+  <input class="hide" type="radio" name="kra-panel" id="open-action" {% if open_panel == "action" %}checked{% endif %}>
+  <input class="hide" type="radio" name="kra-panel" id="open-skill" {% if open_panel == "skill" %}checked{% endif %}>
+
+  <nav class="perf-modules" aria-label="Performance">
+    {% for item in modules %}<a href="{{ item.href }}" class="{% if item.active %}is-active{% endif %}">{{ item.label }}</a>{% endfor %}
+  </nav>
+  <nav class="subtabs" aria-label="{{ page_title }}">
+    {% for tab in subtabs %}<a href="{{ tab.href }}" class="{% if tab.active %}is-active{% endif %}">{{ tab.label }}</a>{% endfor %}
+  </nav>
+
+  {% if section == "kras" and view == "insights" %}
+    {% include "performance/insights.html" %}
+  {% elif section == "kras" and view == "me" %}
+    {% include "performance/my_kras.html" %}
+  {% elif section == "kras" and view == "team" %}
+    {% include "performance/team_kras.html" %}
+  {% elif section == "kras" and view == "manage" %}
+    {% include "performance/manage_kras.html" %}
+  {% elif section == "meetings" and view == "actions" %}
+    {% include "performance/actions.html" %}
+  {% elif section == "meetings" and view == "templates" %}
+    {% include "performance/templates.html" %}
+  {% elif section == "meetings" %}
+    {% include "performance/meetings.html" %}
+  {% elif section == "salary" %}
+    {% include "performance/salary.html" %}
+  {% else %}
+    {% include "performance/competencies.html" %}
+  {% endif %}
+
+  <label class="kra-mask" for="kra-closed"></label>
+  {% include "performance/drawers.html" %}
+</div>
+{% endblock %}

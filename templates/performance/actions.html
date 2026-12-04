@@ -1,0 +1,45 @@
+{% load hrms %}
+<div class="perf-head">
+  <div>
+    <h2>Action Items</h2>
+    <p>You can find all the action items assigned to you across all the meetings.</p>
+  </div>
+  <label class="btn" for="open-action">Add action item</label>
+</div>
+<form class="filter-bar" method="get">
+  <input type="hidden" name="view" value="actions">
+  <label>Status
+    <select class="input" name="status">
+      <option value="open" {% if action_status == "open" %}selected{% endif %}>Open</option>
+      <option value="done" {% if action_status == "done" %}selected{% endif %}>Done</option>
+      <option value="" {% if not action_status %}selected{% endif %}>All</option>
+    </select>
+  </label>
+  <label>Date range<span class="date-pair"><input class="input" type="date" name="from" value="{{ date_from }}"><input class="input" type="date" name="to" value="{{ date_to }}"></span></label>
+  <label>Search<input class="input" type="search" name="q" value="{{ q }}" placeholder="Search"></label>
+  <button class="btn btn-ghost" type="submit">Apply</button>
+</form>
+<div class="table-wrap">
+  <table class="grid">
+    <thead><tr><th>Name of the action item</th><th>Employee</th><th>Department</th><th>Due date</th><th>Meeting details</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for item in actions %}
+        <tr>
+          <td>{{ item.title }}</td>
+          <td>{{ item.employee.full_name }}</td>
+          <td>{{ item.employee.department.name }}</td>
+          <td>{{ item.due_date|pretty_date|default:"—" }}</td>
+          <td>{% if item.meeting %}{{ item.meeting.scheduled_at|pretty_date }} · {{ item.meeting.agenda|default:"1:1" }}{% else %}—{% endif %}</td>
+          <td>
+            {{ item.get_status_display }}
+            {% if item.status == "open" %}
+              <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="action-done"><input type="hidden" name="action_id" value="{{ item.pk }}"><button class="btn btn-tiny btn-ghost" type="submit">Close</button></form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="empty-band">No records found</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

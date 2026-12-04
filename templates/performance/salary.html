@@ -1,0 +1,60 @@
+{% load hrms %}
+<div class="perf-head">
+  <div>
+    <h2>My team</h2>
+    <p>{% if view == "history" %}History of entire salary revision &amp; promotion data of employees.{% else %}Employees for whom the recommendations needs to be done by you will be shown.{% endif %}</p>
+  </div>
+</div>
+{% if view != "history" %}
+  <div class="chip-row">
+    <a class="is-on" href="?view=pending&amp;scope={{ scope }}">Pending revisions &amp; promotions <b>{{ pending_revisions|length }}</b></a>
+    <a href="?view=history&amp;scope={{ scope }}">Finalised <b>{{ final_revisions|length }}</b></a>
+  </div>
+{% endif %}
+<form class="filter-bar" method="get">
+  <input type="hidden" name="view" value="{{ view }}">
+  <input type="hidden" name="scope" value="{{ scope }}">
+  <label>Search<input class="input" type="search" name="q" value="{{ q }}" placeholder="Search"></label>
+  <button class="btn btn-ghost" type="submit">Apply</button>
+</form>
+<div class="table-wrap">
+  {% if view == "history" %}
+    <table class="grid">
+      <thead><tr><th>Employee name</th><th>Rating</th><th>Job title change</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for group in revision_history %}
+          <tr>
+            <td>{% include "performance/person.html" with person=group.person show_code=1 %}</td>
+            <td>—</td>
+            <td>—</td>
+            <td><details><summary>View history</summary>
+              <ul>{% for item in group.rows %}<li>{{ item.effective_from|pretty_date }} · {{ item.old_ctc }} → {{ item.new_ctc }} · {{ item.get_status_display }} · {{ item.reason }}</li>{% endfor %}</ul>
+            </details></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="empty-band">No records found</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <table class="grid">
+      <thead><tr><th>Employee name</th><th>Cycle name</th><th>Rating</th><th>Status</th><th>Salary change</th><th>Job title change</th><th>Waiting on</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in pending_revisions %}
+          <tr>
+            <td>{% include "performance/person.html" with person=item.employee show_code=1 %}</td>
+            <td>{{ item.reason|default:item.cycle }}</td>
+            <td>—</td>
+            <td>{{ item.get_status_display }}</td>
+            <td>{{ item.change_percent|floatformat:1 }}%</td>
+            <td>—</td>
+            <td>Payroll</td>
+            <td>—</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="empty-band">No records found</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>

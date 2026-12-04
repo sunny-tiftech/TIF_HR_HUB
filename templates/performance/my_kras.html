@@ -1,0 +1,23 @@
+{% load hrms %}
+<div class="perf-head">
+  <h2>My KRAs</h2>
+  {% if my_goals %}{% include "performance/add_button.html" %}{% endif %}
+</div>
+{% if my_goals %}
+  <ul class="kra-list">
+    {% for goal in my_goals %}
+      <li>
+        <div><strong>{{ goal.title }}</strong><p>{{ goal.get_kra_type_display }} · {{ goal.start_date|pretty_date }} – {{ goal.due_date|pretty_date }}{% if goal.status == "draft" %} · Draft{% endif %}</p></div>
+        <div class="kra-meta">{{ goal.progress_percent }}%<span>{% if goal.include_in_reviews %}Included in reviews{% else %}Not in reviews{% endif %}</span></div>
+        <div class="bar"><span style="width: {{ goal.progress_percent }}%"></span></div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <section class="perf-empty">
+    <div class="mark">target</div>
+    <strong>Welcome to TIF HR HUB KRAs!</strong>
+    <p>There are no kras available. Add kras to align and track progress.</p>
+    {% include "performance/add_button.html" %}
+  </section>
+{% endif %}

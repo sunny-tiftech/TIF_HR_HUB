@@ -1,0 +1,17 @@
+<div class="perf-head">
+  <div>
+    <h2>Templates</h2>
+    <p>This section is repository of all the templates available.</p>
+  </div>
+</div>
+{% if templates %}
+  <div class="table-actions"><label class="btn" for="open-template">Create Template</label></div>
+  <ul class="kra-list">{% for item in templates %}<li><strong>{{ item.title }}</strong><p>{{ item.body }}</p></li>{% endfor %}</ul>
+{% else %}
+  <section class="perf-empty">
+    <div class="mark">agenda</div>
+    <strong>No agenda templates created yet</strong>
+    <p>Save time by creating reusable agenda templates for productive 1:1 meetings.</p>
+    <label class="btn" for="open-template">Create Template</label>
+  </section>
+{% endif %}

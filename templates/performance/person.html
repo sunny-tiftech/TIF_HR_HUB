@@ -1,0 +1,9 @@
+{% load hrms %}
+<div class="person-cell">
+  <b>{{ person.full_name|initials }}</b>
+  <div>
+    <strong>{{ person.full_name }}</strong>
+    <small>{{ person.designation.name }}</small>
+    {% if show_code %}<small>#{{ person.employee_code }}</small>{% endif %}
+  </div>
+</div>

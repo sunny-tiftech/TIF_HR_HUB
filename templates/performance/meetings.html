@@ -1,0 +1,42 @@
+{% load hrms %}
+<div class="perf-head">
+  <div>
+    <h2>1:1 meetings</h2>
+    <p>Discover meetings you've initiated or ones where you're involved as a participant.</p>
+  </div>
+  <label class="btn" for="open-meet">Schedule 1:1 meeting</label>
+</div>
+<form class="filter-bar" method="get">
+  <input type="hidden" name="view" value="mine">
+  <label>Meeting type<select class="input" name="type"><option>1:1</option></select></label>
+  <label>Date range
+    <span class="date-pair"><input class="input" type="date" name="from" value="{{ date_from }}"><input class="input" type="date" name="to" value="{{ date_to }}"></span>
+  </label>
+  <label>Search<input class="input" type="search" name="q" value="{{ q }}" placeholder="Search meetings"></label>
+  <button class="btn btn-ghost" type="submit">Apply</button>
+</form>
+<div class="perf-board">
+  <aside>
+    <details open><summary>Upcoming meetings <span>{{ upcoming|length }}</span></summary>
+      {% for item in upcoming %}<p>{{ item.scheduled_at|pretty_date }} · {% if item.manager_id == me.id %}{{ item.employee.full_name }}{% else %}{{ item.manager.full_name }}{% endif %}</p>{% empty %}<p class="muted">None in this range.</p>{% endfor %}
+    </details>
+    <details open><summary>Pending meetings <span>{{ pending_meetings|length }}</span></summary>
+      {% for item in pending_meetings %}<p>{{ item.scheduled_at|pretty_date }} · {{ item.agenda|default:"No agenda" }}</p>{% empty %}<p class="muted">None in this range.</p>{% endfor %}
+    </details>
+    <details open><summary>Completed meetings <span>{{ completed_meetings|length }}</span></summary>
+      {% for item in completed_meetings %}<p>{{ item.scheduled_at|pretty_date }} · {{ item.agenda|default:"No agenda" }}</p>{% empty %}<p class="muted">No past meetings</p>{% endfor %}
+    </details>
+  </aside>
+  <section class="perf-empty">
+    {% if meetings %}
+      <ul class="list">
+        {% for item in meetings %}
+          <li><strong>{{ item.scheduled_at }}</strong> · {{ item.manager.full_name }} with {{ item.employee.full_name }}<br>{{ item.agenda|default:"No agenda" }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="mark">calendar</div>
+      <p>No meetings scheduled in this date range, adjust the date range to view meetings.</p>
+    {% endif %}
+  </section>
+</div>

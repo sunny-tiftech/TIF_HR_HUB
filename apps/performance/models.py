@@ -142,6 +142,23 @@ class AgendaTemplate(TimeStamped):
     owner = models.ForeignKey("people.Employee", null=True, blank=True, on_delete=models.CASCADE, related_name="agenda_templates")
 
 
+class MeetingAction(TimeStamped):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        DONE = "done", "Done"
+
+    meeting = models.ForeignKey(
+        "OneOnOne", null=True, blank=True, on_delete=models.SET_NULL, related_name="actions"
+    )
+    employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="meeting_actions")
+    title = models.CharField(max_length=200)
+    due_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+
+    class Meta:
+        ordering = ["due_date", "title"]
+
+
 class OneOnOne(TimeStamped):
     class Status(models.TextChoices):
         SCHEDULED = "scheduled", "Scheduled"
@@ -185,6 +202,24 @@ class Skill(models.Model):
 
     class Meta:
         ordering = ["category", "name"]
+
+
+class CompetencyRequest(TimeStamped):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="competency_requests")
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name="requests")
+    requested_level = models.PositiveSmallIntegerField(default=1)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    reviewer = models.ForeignKey(
+        "people.Employee", null=True, blank=True, on_delete=models.SET_NULL, related_name="competency_reviews"
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
 
 
 class EmployeeSkill(models.Model):

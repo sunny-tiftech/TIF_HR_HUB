@@ -1,0 +1,41 @@
+{% load hrms %}
+<div class="perf-head">
+  <div>
+    <h2>Team KRAs</h2>
+    <form method="get">
+      <input type="hidden" name="view" value="team">
+      <label class="time-pick">Timeframe
+        <select class="input" name="frame" onchange="this.form.submit()">
+          <option value="H2-2026" {% if frame.code == "H2-2026" %}selected{% endif %}>Active timeframes</option>
+          <option value="H1-2026" {% if frame.code == "H1-2026" %}selected{% endif %}>Past timeframes</option>
+          <option value="2026" {% if frame.code == "2026" %}selected{% endif %}>All timeframes</option>
+        </select>
+      </label>
+      <input type="hidden" name="scope" value="{{ scope }}">
+    </form>
+  </div>
+</div>
+{% if goals %}
+  <div class="table-actions">{% include "performance/add_button.html" %}</div>
+  <ul class="kra-list">
+    {% for goal in goals %}
+      <li>
+        <div><strong>{{ goal.title }}</strong><p>{{ goal.employee.full_name }} · {{ goal.get_kra_type_display }} · {{ goal.start_date|pretty_date }} – {{ goal.due_date|pretty_date }}</p></div>
+        <div class="kra-meta">{{ goal.progress_percent }}%<span>{{ goal.get_status_display }}</span></div>
+        <div class="bar"><span style="width: {{ goal.progress_percent }}%"></span></div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <section class="perf-empty">
+    <div class="mark">target</div>
+    <strong>Welcome to TIF HR HUB KRAs!</strong>
+    <p>There are no kras available. Add kras to align and track progress.</p>
+    <span class="split-btn">
+      <label class="btn" for="open-kra">+ Add new kra</label>
+      <label class="btn caret" for="kra-tools" aria-label="More ways to add a KRA">▾</label>
+      <input class="hide" type="checkbox" id="kra-tools">
+      <span class="split-menu"><label for="open-import">Import KRAs &amp; KPIs</label></span>
+    </span>
+  </section>
+{% endif %}

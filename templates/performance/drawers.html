@@ -1,0 +1,217 @@
+{% load hrms %}
+<aside class="kra-drawer panel-kra" aria-label="Add KRA">
+  <header><strong>Add KRA</strong><label for="kra-closed" class="icon-x" aria-label="Close">×</label></header>
+  <form method="post" class="kra-form">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="kra">
+    <input class="hide" type="radio" name="kra-step" id="step-details" checked>
+    <input class="hide" type="radio" name="kra-step" id="step-measure">
+    <input class="hide" type="radio" name="kra-step" id="step-align">
+    <div class="drawer-body">
+      <ol class="drawer-steps">
+        <li><label for="step-details"><span>1</span> KRA details</label></li>
+        <li><label for="step-measure"><span>2</span> Success measurement</label></li>
+        <li><label for="step-align"><span>3</span> Alignment</label></li>
+      </ol>
+      <section class="step-panel details">
+        <div class="step-title"><h3>KRA details</h3><span class="muted">Choose from templates</span></div>
+        <label>What do you want to achieve?
+          <input class="input" name="title" placeholder="Eg: Improve customer satisfaction" required>
+        </label>
+        <input class="hide" type="checkbox" id="show-desc">
+        <label class="linkish" for="show-desc">+ Add description (Optional)</label>
+        <textarea class="input desc-box" name="description" rows="3" placeholder="Add description"></textarea>
+        <div class="pair">
+          <label>Type
+            <select class="input" name="kra_type"><option value="individual">Individual</option><option value="department">Department</option><option value="company">Company</option></select>
+          </label>
+          <label>Owner
+            {% if lock_owner %}
+              <span class="owner-chip"><b>{{ me.full_name|initials }}</b> {{ me.full_name }}</span>
+              <input type="hidden" name="owner" value="{{ me.pk }}">
+            {% else %}
+              <select class="input" name="owner">
+                <option value="">Search employee</option>
+                {% for person in colleagues %}<option value="{{ person.pk }}" {% if owner.pk == person.pk %}selected{% endif %}>{{ person.full_name }}</option>{% endfor %}
+              </select>
+            {% endif %}
+          </label>
+        </div>
+        <div class="pair">
+          <label>Timeframe
+            <select class="input" name="timeframe" id="kra-frame">
+              <option value="2026">2026</option>
+              <option value="H1-2026">H1-2026</option>
+              <option value="H2-2026" selected>H2-2026</option>
+            </select>
+          </label>
+          <label>Start and end date
+            <input class="input" id="kra-range" value="1 Jul 2026 - 31 Dec 2026" readonly>
+          </label>
+        </div>
+        <input class="hide" type="checkbox" id="show-tags">
+        <label class="linkish" for="show-tags">Show tags</label>
+        <input class="input tags-box" name="tags" placeholder="Tags, separated by commas">
+        <label class="check"><input type="checkbox" name="include_in_reviews" checked> Include this kra in performance reviews</label>
+      </section>
+      <section class="step-panel measure">
+        <h3>Success metric</h3>
+        <div class="pair">
+          <label>Progress type
+            <select class="input" name="progress_type"><option value="percentage">Percentage</option><option value="number">Number</option><option value="completed">Completed</option></select>
+          </label>
+          <div class="pair">
+            <label>Start value <input class="input" name="start_value" value="0"></label>
+            <label>End value <input class="input" name="end_value" value="100"></label>
+          </div>
+        </div>
+        <label>Metric name (optional) <input class="input" name="metric" placeholder="Select a metric"></label>
+        <h3>KPIs</h3>
+        <div class="kpi-row">
+          <input class="input" name="kpi_title" placeholder="KPI name">
+          <input class="input" name="kpi_start" value="0">
+          <input class="input" name="kpi_target" value="100">
+        </div>
+      </section>
+      <section class="step-panel align">
+        <h3>Search and add parent kra</h3>
+        <label>Parent KRA
+          <select class="input" name="parent"><option value="">No parent</option>{% for goal in parent_goals %}<option value="{{ goal.pk }}">{{ goal.title }} · {{ goal.employee.full_name }}</option>{% endfor %}</select>
+        </label>
+        <label class="check"><input type="checkbox" name="is_private"> Only managers can see this KRA</label>
+      </section>
+    </div>
+    <footer>
+      <button class="btn btn-ghost" type="submit" name="save" value="draft">Save as draft</button>
+      <span class="footer-next">
+        <label class="btn next-to-measure" for="step-measure">Next</label>
+        <label class="btn next-to-align" for="step-align">Next</label>
+        <button class="btn next-save" type="submit" name="save" value="active">Save</button>
+      </span>
+    </footer>
+  </form>
+</aside>
+
+<aside class="kra-drawer panel-import" aria-label="Import KRAs">
+  <header><strong>Import KRAs &amp; KPIs</strong><label for="kra-closed" class="icon-x">×</label></header>
+  <div class="import-wizard">
+    <ol class="wizard-steps">
+      <li class="{% if import_step == 'upload' %}is-on{% endif %}">1 Upload</li>
+      <li class="{% if import_step == 'map' %}is-on{% endif %}">2 Map Columns</li>
+      <li class="{% if import_step == 'review' %}is-on{% endif %}">3 Review &amp; Import</li>
+    </ol>
+    {% if import_step == "map" %}
+      <form method="post" class="import-form">
+        {% csrf_token %}
+        <input type="hidden" name="op" value="import-map">
+        <p>Match the columns in your file to the KRA fields. Employee Number and KRA Name are required.</p>
+        {% for key, label in import_fields %}
+          <label>{{ label }}
+            <select class="input" name="{{ key }}"><option value="">Skip</option>{% for header in import_headers %}<option value="{{ header }}" {% if import_map|get_item:key == header %}selected{% endif %}>{{ header }}</option>{% endfor %}</select>
+          </label>
+        {% endfor %}
+        <button class="btn" type="submit">Continue</button>
+      </form>
+    {% elif import_step == "review" %}
+      <form method="post" class="import-form">
+        {% csrf_token %}
+        <input type="hidden" name="op" value="import-confirm">
+        <p>{{ import_count }} row{{ import_count|pluralize }} ready to import.</p>
+        <div class="table-wrap">
+          <table class="grid"><thead><tr><th>Employee</th><th>KRA</th><th>KPI</th><th>Time frame</th></tr></thead><tbody>
+            {% for row in import_preview %}<tr><td>{{ row.employee_code|default:"—" }}</td><td>{{ row.title }}</td><td>{{ row.kpi }}</td><td>{{ row.timeframe }}</td></tr>{% empty %}<tr><td colspan="4">Nothing to import.</td></tr>{% endfor %}
+          </tbody></table>
+        </div>
+        <button class="btn" type="submit">Import</button>
+      </form>
+    {% else %}
+      <div class="import-layout">
+        <div>
+          <h3>Upload data</h3>
+          <ol class="upload-steps">
+            <li><a href="?download=kra">Download the Excel Template</a></li>
+            <li>Read the upload instructions on the right before uploading</li>
+            <li>Fill in the information in the Excel template</li>
+            <li>
+              <form method="post" enctype="multipart/form-data">{% csrf_token %}
+                <input type="hidden" name="op" value="import-upload">
+                <label class="btn" for="kra-file">Upload Excel File</label>
+                <input id="kra-file" class="hide" type="file" name="file" accept=".xlsx,.csv" onchange="this.form.submit()">
+              </form>
+            </li>
+          </ol>
+        </div>
+        <aside>
+          <h3>Upload instructions</h3>
+          <div class="note">Read these instructions before uploading the file.</div>
+          <ul>
+            <li>By default all the employee names and employee numbers are given in the excel template.</li>
+            <li>Employee Number, KRA Name, KRA Type, Time frame, KPI Title, Initial Value and Target Value are mandatory.</li>
+            <li>Choose the time frame from the list: 2026, H1-2026, or H2-2026.</li>
+            <li>Use only two digits after the decimal point for progress values.</li>
+          </ul>
+        </aside>
+      </div>
+    {% endif %}
+  </div>
+</aside>
+
+<aside class="kra-drawer panel-meet" aria-label="Schedule meeting">
+  <header><strong>Schedule 1:1 meeting</strong><label for="kra-closed" class="icon-x">×</label></header>
+  <form method="post" class="import-form">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="meeting">
+    <label>With<select class="input" name="with">{% for person in colleagues %}{% if person.pk != me.pk %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endif %}{% endfor %}</select></label>
+    <label>When<input class="input" type="datetime-local" name="scheduled_at" required></label>
+    <label>Agenda<textarea class="input" name="agenda" rows="4"></textarea></label>
+    <label>Action item<input class="input" name="action_title" placeholder="Optional follow-up"></label>
+    <label>Action due<input class="input" type="date" name="action_due"></label>
+    <button class="btn" type="submit">Schedule</button>
+  </form>
+</aside>
+
+<aside class="kra-drawer panel-template" aria-label="Agenda template">
+  <header><strong>Create template</strong><label for="kra-closed" class="icon-x">×</label></header>
+  <form method="post" class="import-form">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="template">
+    <label>Title<input class="input" name="title" required></label>
+    <label>Agenda<textarea class="input" name="body" rows="5"></textarea></label>
+    <button class="btn" type="submit">Save template</button>
+  </form>
+</aside>
+
+<aside class="kra-drawer panel-action" aria-label="Action item">
+  <header><strong>Add action item</strong><label for="kra-closed" class="icon-x">×</label></header>
+  <form method="post" class="import-form">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="action">
+    <label>Name<input class="input" name="title" required></label>
+    <label>Employee<select class="input" name="employee">{% for person in colleagues %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}</select></label>
+    <label>Due date<input class="input" type="date" name="due_date"></label>
+    <button class="btn" type="submit">Save</button>
+  </form>
+</aside>
+
+<aside class="kra-drawer panel-skill" aria-label="Assign competency">
+  <header><strong>Assign competencies</strong><label for="kra-closed" class="icon-x">×</label></header>
+  <form method="post" class="import-form">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="skill">
+    <label>Employee
+      <select class="input" name="employee">{% for person in colleagues %}<option value="{{ person.pk }}" {% if skill_for == person.pk|stringformat:"s" %}selected{% endif %}>{{ person.full_name }}</option>{% endfor %}</select>
+    </label>
+    <label>Competency
+      <select class="input" name="skill">{% for skill in catalogue %}<option value="{{ skill.pk }}">{{ skill.name }} · {{ skill.category }}</option>{% empty %}<option value="">No competencies in the catalogue</option>{% endfor %}</select>
+    </label>
+    <label>Level<select class="input" name="level"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+    <label class="check"><input type="checkbox" name="as_request" value="1"> Send as an approval request</label>
+    <button class="btn" type="submit">Assign</button>
+  </form>
+</aside>
+<script>
+  document.getElementById("kra-frame")?.addEventListener("change", (event) => {
+    const ranges = {"2026": "1 Jan 2026 - 31 Dec 2026", "H1-2026": "1 Jan 2026 - 30 Jun 2026", "H2-2026": "1 Jul 2026 - 31 Dec 2026"};
+    document.getElementById("kra-range").value = ranges[event.target.value] || ranges["2026"];
+  });
+</script>

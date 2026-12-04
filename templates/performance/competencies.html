@@ -1,0 +1,96 @@
+{% if view == "team" %}
+  <div class="perf-head">
+    <div>
+      <h2>My team's competencies</h2>
+      <p>Manage and track your team's competencies for growth, development, and optimal performance.</p>
+    </div>
+    <a href="?view=requests&amp;scope={{ scope }}">View requests</a>
+  </div>
+  <section class="perf-stats">
+    <article><span>Total competencies</span><strong>{{ skill_count }}</strong></article>
+    <article><span>Total category count</span><strong>{{ category_count }}</strong></article>
+    <article><span>Pending approvals</span><strong>{{ pending_requests|length }}</strong></article>
+  </section>
+  <form class="filter-bar" method="get">
+    <input type="hidden" name="view" value="team">
+    <label class="check"><input type="checkbox" name="group" value="1" {% if group_skills %}checked{% endif %} onchange="this.form.submit()"> Group by competencies</label>
+    <label>Scope<select class="input" name="scope">{% for value, label in scopes %}<option value="{{ value }}" {% if scope == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Search<input class="input" type="search" name="q" value="{{ q }}" placeholder="Search"></label>
+    <button class="btn btn-ghost" type="submit">Apply</button>
+  </form>
+  <div class="table-wrap">
+    <table class="grid">
+      <thead><tr><th>Employee name</th><th>Department</th><th>No. of competencies</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for row in team_skills %}
+          {% if not q or q|lower in row.person.full_name|lower %}
+          <tr>
+            <td>{% include "performance/person.html" with person=row.person %}</td>
+            <td>{{ row.person.department.name }}</td>
+            <td>{{ row.count }}</td>
+            <td><a href="?view=team&amp;scope={{ scope }}&amp;skill_for={{ row.person.pk }}">Assign competencies</a>
+              {% if row.skills %}<div class="muted">{% for item in row.skills %}{{ item.skill.name }} ({{ item.level }}/5){% if not forloop.last %}, {% endif %}{% endfor %}</div>{% else %}<div class="muted">No competencies have been assigned to this employee</div>{% endif %}
+            </td>
+          </tr>
+          {% endif %}
+        {% empty %}
+          <tr><td colspan="4" class="empty-band">No employees in this view.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% elif view == "requests" %}
+  <div class="perf-head">
+    <div>
+      <h2>My team requests</h2>
+      <p>Manage and track pending and past skill approval requests.</p>
+    </div>
+  </div>
+  <div class="chip-row">
+    <a class="{% if request.GET.state != 'past' %}is-on{% endif %}" href="?view=requests&amp;scope={{ scope }}">Pending requests <b>{{ pending_requests|length }}</b></a>
+    <a class="{% if request.GET.state == 'past' %}is-on{% endif %}" href="?view=requests&amp;scope={{ scope }}&amp;state=past">Past requests <b>{{ past_requests|length }}</b></a>
+  </div>
+  <div class="table-wrap">
+    {% if request.GET.state == "past" %}
+      {% if past_requests %}
+        <table class="grid"><thead><tr><th>Employee</th><th>Competency</th><th>Level</th><th>Status</th></tr></thead><tbody>
+          {% for item in past_requests %}<tr><td>{{ item.employee.full_name }}</td><td>{{ item.skill.name }}</td><td>{{ item.requested_level }}</td><td>{{ item.get_status_display }}</td></tr>{% endfor %}
+        </tbody></table>
+      {% else %}<p class="empty-band">No past requests to show</p>{% endif %}
+    {% else %}
+      {% if pending_requests %}
+        <table class="grid"><thead><tr><th>Employee</th><th>Competency</th><th>Level</th><th></th></tr></thead><tbody>
+          {% for item in pending_requests %}
+            <tr>
+              <td>{{ item.employee.full_name }}</td><td>{{ item.skill.name }}</td><td>{{ item.requested_level }}/5</td>
+              <td>
+                <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="skill-decide"><input type="hidden" name="request_id" value="{{ item.pk }}">
+                  <button class="btn btn-tiny" name="decision" value="approve" type="submit">Approve</button>
+                  <button class="btn btn-tiny btn-ghost" name="decision" value="reject" type="submit">Reject</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody></table>
+      {% else %}<p class="empty-band">No pending requests to show</p>{% endif %}
+    {% endif %}
+  </div>
+{% else %}
+  <div class="perf-head">
+    <div>
+      <h2>My Competencies</h2>
+      <p>View and manage your personal competencies, certifications, and rating levels.</p>
+    </div>
+    <a href="?view=requests">View requests</a>
+  </div>
+  <section class="perf-stats">
+    <article><span>Total competencies</span><strong>{{ skill_count }}</strong></article>
+    <article><span>Total category count</span><strong>{{ category_count }}</strong></article>
+    <article><span>Pending requests</span><strong>{{ pending_requests|length }}</strong></article>
+  </section>
+  {% if my_skills %}
+    <ul class="kra-list">{% for row in my_skills %}<li><strong>{{ row.skill.name }}</strong><p>{{ row.skill.category }} · level {{ row.level }}/5</p></li>{% endfor %}</ul>
+  {% else %}
+    <section class="perf-empty"><div class="mark">face</div><strong>No competencies added yet :(</strong></section>
+  {% endif %}
+{% endif %}
