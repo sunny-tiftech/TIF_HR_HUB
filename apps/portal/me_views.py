@@ -104,7 +104,7 @@ def _attendance_board(employee, request, today):
     months = []
     for back in range(0, 7):
         y, m = _month_shift(today.year, today.month, -back)
-        months.append({"key": f"{y}-{m:02d}", "label": calendar.month_abbr[m].upper(), "on": period == f"{y}-{m:02d}"})
+        months.append({"key": f"{y}-{m:02d}", "label": f"{calendar.month_abbr[m].upper()} {y}", "on": period == f"{y}-{m:02d}"})
     prev_y, prev_m = _month_shift(year, month, -1)
     next_y, next_m = _month_shift(year, month, 1)
     weeks = calendar.Calendar(firstweekday=0).monthdatescalendar(year, month)
