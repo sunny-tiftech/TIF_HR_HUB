@@ -22,11 +22,12 @@
       input.value = token;
       form.appendChild(input);
     }
-    if (!form.action) return;
-    const url = new URL(form.action, window.location.origin);
+    const action = form.getAttribute("action");
+    if (!action) return;
+    const url = new URL(action, window.location.origin);
     if (url.origin !== window.location.origin || url.searchParams.get("t")) return;
     url.searchParams.set("t", token);
-    form.action = url.pathname + url.search;
+    form.setAttribute("action", url.pathname + url.search);
   });
 })();
 
