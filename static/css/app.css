@@ -33,7 +33,7 @@ a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 img { max-width: 100%; }
 
-.app { display: grid; grid-template-columns: 84px 1fr; min-height: 100vh; }
+.app { display: grid; grid-template-columns: 96px 1fr; min-height: 100vh; }
 .rail {
   background: var(--rail);
   color: var(--rail-text);
@@ -45,6 +45,7 @@ img { max-width: 100%; }
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 .rail::-webkit-scrollbar { width: 0; }
@@ -65,10 +66,15 @@ img { max-width: 100%; }
 .login-name { display: block; letter-spacing: .12em; font-size: 14px; }
 .login-kicker { display: block; margin: 4px 0 8px; opacity: .75; }
 .rail a.mod {
-  width: 54px; min-height: 54px; border-radius: 14px;
+  width: 88px; min-width: 0; max-width: calc(100% - 8px); min-height: 54px; border-radius: 14px;
+  box-sizing: border-box; padding: 6px 4px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 3px; text-decoration: none; color: #d5e4f2; font-size: 10px; letter-spacing: 0.01em;
+  gap: 3px; text-decoration: none; color: #d5e4f2; font-size: 10px; letter-spacing: 0; line-height: 1.15;
+  text-align: center;
 }
+.rail a.mod > span:not(.badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rail a.mod:focus { outline: none; }
+.rail a.mod:focus-visible { outline: 2px solid #9ec3e4; outline-offset: -3px; }
 .rail a.mod.active, .rail a.mod:hover { background: #1a4068; color: white; }
 .rail .icon { width: 20px; height: 20px; }
 .badge {
