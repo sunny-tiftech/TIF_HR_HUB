@@ -328,19 +328,25 @@
     });
   });
   const todayIso = new Date().toISOString().slice(0, 10);
-  document.querySelectorAll(".log-menu details").forEach((details) => {
-    details.addEventListener("toggle", () => {
-      if (!details.open) return;
-      document.querySelectorAll(".log-menu details[open]").forEach((other) => { if (other !== details) other.open = false; });
-      const panel = details.querySelector("div");
-      const summary = details.querySelector("summary");
-      if (!panel || !summary) return;
-      const rect = summary.getBoundingClientRect();
-      const height = panel.offsetHeight || 220;
-      const below = rect.bottom + 6 + height <= window.innerHeight;
-      const top = below ? rect.bottom + 6 : Math.max(8, rect.top - height - 6);
-      panel.style.top = `${top}px`;
-      panel.style.left = `${Math.max(8, Math.min(rect.right - 210, window.innerWidth - 220))}px`;
+  const placeMenu = (details) => {
+    const panel = details.querySelector("div");
+    const summary = details.querySelector("summary");
+    if (!details.open || !panel || !summary) return;
+    document.querySelectorAll(".log-menu details[open]").forEach((other) => {
+      if (other !== details) other.removeAttribute("open");
+    });
+    const rect = summary.getBoundingClientRect();
+    const height = panel.offsetHeight || 220;
+    const width = panel.offsetWidth || 210;
+    const below = rect.bottom + 8 + height <= window.innerHeight;
+    const top = below ? rect.bottom + 6 : Math.max(8, rect.top - height - 6);
+    panel.style.top = `${top}px`;
+    panel.style.left = `${Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))}px`;
+  };
+  document.querySelectorAll(".log-menu summary").forEach((summary) => {
+    summary.addEventListener("click", () => {
+      const details = summary.parentElement;
+      requestAnimationFrame(() => placeMenu(details));
     });
   });
   document.querySelectorAll("[data-open]").forEach((button) => {
