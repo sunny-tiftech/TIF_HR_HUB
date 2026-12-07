@@ -16,14 +16,22 @@
 
 {% if current == "about" or current == "information" %}
 <article class="about-sheet">
-  <h2>Professional Summary</h2>
+  <div class="about-head">
+    <h2>Professional Summary</h2>
+    {% if can_upload_doc %}<button class="text-action" type="button" onclick="document.getElementById('about-edit').showModal()">Edit</button>{% endif %}
+  </div>
   {% if personal and personal.summary %}<p>{{ personal.summary }}</p>{% else %}<p class="lede">No professional summary yet.</p>{% endif %}
   {% if skill_list %}
-  <ul class="skill-pills">{% for skill in skill_list %}<li>{{ skill }}</li>{% endfor %}</ul>
+  <ul class="skill-checks">{% for skill in skill_list %}<li>{{ skill }}</li>{% endfor %}</ul>
   {% endif %}
 
-  <h2>Education</h2>
-  <h3>Degrees &amp; Certificates</h3>
+  <div class="about-head">
+    <div>
+      <h2>Education</h2>
+      <h3>Degrees &amp; Certificates</h3>
+    </div>
+    {% if can_upload_doc %}<button class="text-action" type="button" onclick="document.getElementById('edu-add').showModal()">+ Add details</button>{% endif %}
+  </div>
   {% for edu in education %}
   <div class="edu-grid">
     <div><span>Branch / specialization</span><strong>{{ edu.branch|default:"—" }}</strong></div>
@@ -51,10 +59,10 @@
     <div><span>Gender</span><strong>{{ employee.get_gender_display }}</strong></div>
     <div><span>Date of birth</span><strong>{{ employee.date_of_birth|pretty_date }}</strong></div>
     <div><span>Marital status</span><strong>{% if personal and personal.marital_status %}{{ personal.get_marital_status_display }}{% else %}—{% endif %}</strong></div>
-    <div><span>Blood group</span><strong>{{ personal.blood_group|default:"—" }}</strong></div>
+    <div><span>Blood group</span><strong>{% if personal %}{{ personal.blood_group|default:"—" }}{% else %}—{% endif %}</strong></div>
     <div><span>Marriage date</span><strong>{% if personal %}{{ personal.marriage_date|pretty_date }}{% else %}—{% endif %}</strong></div>
     <div><span>Physically handicapped</span><strong>{% if personal and personal.physically_handicapped %}Yes{% else %}No{% endif %}</strong></div>
-    <div><span>Nationality</span><strong>{{ personal.nationality|default:"—" }}</strong></div>
+    <div><span>Nationality</span><strong>{% if personal %}{{ personal.nationality|default:"—" }}{% else %}—{% endif %}</strong></div>
   </div>
 
   <h2>Contact Details</h2>
@@ -76,11 +84,36 @@
       <strong>{% if permanent_address %}{{ permanent_address.line1 }}{% if permanent_address.line2 %}, {{ permanent_address.line2 }}{% endif %}, {{ permanent_address.city }}, {{ permanent_address.state }} {{ permanent_address.postal_code }}{% else %}—{% endif %}</strong>
     </div>
   </div>
+  {% if current == "information" %}
+  <h2>Identity</h2>
+  <div class="edu-grid">
+    <div><span>Father's name</span><strong>{% if personal %}{{ personal.father_name|default:"—" }}{% else %}—{% endif %}</strong></div>
+    <div><span>PAN</span><strong>{% if personal %}{{ personal.pan_number|default:"—" }}{% else %}—{% endif %}</strong></div>
+    <div><span>Aadhaar</span><strong>{% if personal and personal.aadhaar_last4 %}•••• {{ personal.aadhaar_last4 }}{% else %}—{% endif %}</strong></div>
+  </div>
+  {% if contacts %}
+  <h2>Emergency contacts</h2>
+  <div class="edu-grid">
+    {% for contact in contacts %}
+    <div><span>{{ contact.relation }}</span><strong>{{ contact.name }}</strong><small>{{ contact.phone }}</small></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if banks %}
+  <h2>Bank accounts</h2>
+  <div class="edu-grid">
+    {% for bank in banks %}
+    <div><span>{{ bank.bank_name }}</span><strong>{{ bank.account_number }}</strong><small>{{ bank.ifsc }} · {{ bank.get_account_type_display }}</small></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endif %}
 </article>
 {% if can_upload_doc %}
-<form class="form-card" method="post" action="{% url 'people:save_summary' employee.employee_code %}">
+<dialog id="about-edit" class="sheet-dialog">
+  <form method="post" action="{% url 'people:save_summary' employee.employee_code %}">
   {% csrf_token %}
-  <h2>Edit about</h2>
+  <div class="about-head"><h2>Edit about</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
   <label>Professional summary <textarea class="input" name="summary" rows="4">{% if personal %}{{ personal.summary }}{% endif %}</textarea></label>
   <label>Skills, separated by commas <input class="input" name="skills" value="{% if personal %}{{ personal.skills }}{% endif %}"></label>
   <label>Blood group <input class="input" name="blood_group" value="{% if personal %}{{ personal.blood_group }}{% endif %}"></label>
@@ -102,10 +135,12 @@
   <label>Nationality <input class="input" name="nationality" value="{% if personal %}{{ personal.nationality }}{% endif %}"></label>
   <label>Personal email <input class="input" type="email" name="personal_email" value="{{ employee.personal_email }}"></label>
   <button class="btn" type="submit">Save about</button>
-</form>
-<form class="form-card" method="post" action="{% url 'people:save_education' employee.employee_code %}">
+  </form>
+</dialog>
+<dialog id="edu-add" class="sheet-dialog">
+  <form method="post" action="{% url 'people:save_education' employee.employee_code %}">
   {% csrf_token %}
-  <h2>Add a degree</h2>
+  <div class="about-head"><h2>Add a degree</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
   <label>Branch / specialization <input class="input" name="branch"></label>
   <label>Degree <input class="input" name="degree" required></label>
   <label>University / college <input class="input" name="university"></label>
@@ -113,7 +148,8 @@
   <label>Year of joining <input class="input" type="date" name="started_on"></label>
   <label>Year of completion <input class="input" type="date" name="completed_on"></label>
   <button class="btn" type="submit">Add education</button>
-</form>
+  </form>
+</dialog>
 {% endif %}
 
 {% elif current == "job" %}
