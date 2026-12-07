@@ -2,9 +2,94 @@
 {% load hrms %}
 {% block content %}
 <div class="page-head"><div><div class="crumbs">Me / Documents</div><h1>My documents</h1></div></div>
-<ul class="list">
-  {% for doc in documents %}
-    <li>{{ doc.document_type.name }} · {{ doc.title }}{% if doc.file %} · <a href="{{ doc.file.url }}">Download</a>{% endif %}</li>
-  {% empty %}<li>No documents on your file yet.</li>{% endfor %}
-</ul>
+<div class="doc-workspace">
+  <aside class="doc-side">
+    <form method="get">
+      <input class="input" type="search" name="q" value="{{ query }}" placeholder="Search">
+    </form>
+    <p class="doc-kicker">Actions</p>
+    <a class="doc-action {% if folder == 'pending' %}is-on{% endif %}" href="?folder=pending{% if query %}&q={{ query|urlencode }}{% endif %}">
+      <strong>Upload pending</strong>
+      <small>{{ pending|length }} document{{ pending|length|pluralize }}</small>
+    </a>
+    <p class="doc-kicker">Folders</p>
+    <ul class="doc-folders">
+      {% for item in folders %}
+      <li>
+        <a class="{% if folder == item.name %}is-on{% endif %}" href="?folder={{ item.name|urlencode }}{% if query %}&q={{ query|urlencode }}{% endif %}">
+          <span>{{ item.name }}</span>
+          <small>{{ item.count }} document{{ item.count|pluralize }}</small>
+        </a>
+      </li>
+      {% empty %}<li>No folders match.</li>{% endfor %}
+    </ul>
+  </aside>
+  <section class="doc-main">
+    {% if folder == "pending" or not selected %}
+      <h2>Documents pending for upload</h2>
+      <p class="lede">{{ pending|length }} document{{ pending|length|pluralize }}. These still need a file.</p>
+      {% if adding %}
+      <form class="form-card" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <h2>Add details · {{ adding.name }}</h2>
+        <input type="hidden" name="document_type" value="{{ adding.pk }}">
+        <input type="hidden" name="folder" value="pending">
+        <label>Title <input class="input" name="title" value="{{ adding.name }}"></label>
+        <label>Identifier <input class="input" name="identifier" placeholder="Number on the document"></label>
+        <label>Issued on <input class="input" type="date" name="issued_on"></label>
+        {% if adding.requires_expiry %}<label>Expires on <input class="input" type="date" name="expires_on"></label>{% endif %}
+        <label>File <input class="input" type="file" name="file" required></label>
+        <button class="btn" type="submit">Attach document</button>
+      </form>
+      {% endif %}
+      <ul class="doc-rows">
+        {% for item in pending %}
+        <li>
+          <div>
+            <strong>{{ item.name }}</strong>
+            {% if item.is_mandatory %}<span class="pill pill-warn">Mandatory</span>{% endif %}
+            <small>{{ item.folder }}</small>
+          </div>
+          <a class="btn btn-ghost btn-tiny" href="?folder=pending&add={{ item.code }}{% if query %}&q={{ query|urlencode }}{% endif %}">+ Add details</a>
+        </li>
+        {% empty %}
+        <li class="empty">Nothing is waiting for a file.</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <h2>{{ selected.name }}</h2>
+      <p class="lede">{{ selected.count }} document{{ selected.count|pluralize }} in this folder.</p>
+      {% if adding and adding.folder == selected.name %}
+      <form class="form-card" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <h2>Add details · {{ adding.name }}</h2>
+        <input type="hidden" name="document_type" value="{{ adding.pk }}">
+        <input type="hidden" name="folder" value="{{ selected.name }}">
+        <label>Title <input class="input" name="title" value="{{ adding.name }}"></label>
+        <label>Identifier <input class="input" name="identifier"></label>
+        <label>Issued on <input class="input" type="date" name="issued_on"></label>
+        {% if adding.requires_expiry %}<label>Expires on <input class="input" type="date" name="expires_on"></label>{% endif %}
+        <label>File <input class="input" type="file" name="file" required></label>
+        <button class="btn" type="submit">Attach document</button>
+      </form>
+      {% endif %}
+      <ul class="doc-rows">
+        {% for item in selected.slots %}
+        <li>
+          <div>
+            <strong>{{ item.name }}</strong>
+            {% if item.is_mandatory %}<span class="pill pill-warn">Mandatory</span>{% endif %}
+            {% for doc in documents %}
+              {% if doc.document_type_id == item.pk and doc.file %}
+                <small><a href="{{ doc.file.url }}">{{ doc.title }} · Download</a></small>
+              {% endif %}
+            {% endfor %}
+          </div>
+          <a class="btn btn-ghost btn-tiny" href="?folder={{ selected.name|urlencode }}&add={{ item.code }}">+ Add details</a>
+        </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

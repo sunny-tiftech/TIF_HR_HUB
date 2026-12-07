@@ -7,10 +7,13 @@ from apps.core.models import TimeStamped
 class DocumentType(models.Model):
     code = models.SlugField(max_length=40, unique=True)
     name = models.CharField(max_length=80)
+    folder = models.CharField(max_length=80, default="Identity")
+    is_mandatory = models.BooleanField(default=False)
     requires_expiry = models.BooleanField(default=False)
+    sort_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["folder", "sort_order", "name"]
 
     def __str__(self):
         return self.name

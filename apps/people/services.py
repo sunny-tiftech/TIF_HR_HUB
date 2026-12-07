@@ -56,6 +56,48 @@ def provision_employee(data, password):
     return employee
 
 
+DOCUMENT_CATALOG = (
+    ("birth", "Birth certificate", "Family Details", False, False, 1),
+    ("marriage", "Marriage certificate", "Family Details", False, False, 2),
+    ("aadhaar", "Aadhaar", "Identity Docs", False, False, 1),
+    ("offer", "Offer letter", "Employee Letters", True, False, 1),
+    ("nda", "NDA", "Employee Letters", True, False, 2),
+    ("covering", "Personal covering letter", "Employee Letters", True, False, 3),
+    ("relieving", "Relieving letter", "Employee Letters", True, False, 4),
+    ("pan", "PAN", "Identity", False, False, 1),
+    ("passport", "Passport", "Identity", False, True, 2),
+    ("voter", "Voter ID", "Identity", False, False, 3),
+    ("licence", "Driving licence", "Identity", False, True, 4),
+    ("address-proof", "Address proof", "Identity", False, False, 5),
+    ("experience", "Previous Experience", "Previous Experience", True, False, 1),
+    ("salary-slips", "Last 3 months salary slips", "Finance documents", True, False, 1),
+    ("bank-statement", "Last 3 months bank statement", "Finance documents", True, False, 2),
+    ("itr", "ITR for the last 2 assessment years", "Finance documents", True, False, 3),
+    ("visa", "Visa", "Travel/Visa Documents", False, True, 1),
+    ("passport-copy", "Passport copy", "Travel/Visa Documents", False, False, 2),
+    ("travel-insurance", "Travel insurance", "Travel/Visa Documents", False, True, 3),
+    ("travel-ticket", "Travel ticket", "Travel/Visa Documents", False, False, 4),
+    ("invitation", "Invitation letter", "Travel/Visa Documents", False, False, 5),
+    ("education", "Degrees & certificates", "Degrees & Certificates", False, False, 1),
+)
+
+
+def ensure_document_catalog():
+    from apps.people.models import DocumentType
+
+    for code, name, folder, mandatory, expiry, order in DOCUMENT_CATALOG:
+        DocumentType.objects.update_or_create(
+            code=code,
+            defaults={
+                "name": name,
+                "folder": folder,
+                "is_mandatory": mandatory,
+                "requires_expiry": expiry,
+                "sort_order": order,
+            },
+        )
+
+
 def close_finished_exits():
     """Once the last working day has passed, the login and the directory stop counting the person."""
     from django.utils import timezone

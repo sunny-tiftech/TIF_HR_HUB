@@ -765,9 +765,57 @@ def expenses(request):
 
 @login_required
 def documents(request):
+    from apps.people.models import DocumentType, EmployeeDocument
+    from apps.people.services import ensure_document_catalog
+
     employee = _need(request)
-    docs = employee.documents.select_related("document_type") if employee else []
-    return render(request, "portal/me_documents.html", {"page_title": "My documents", "documents": docs, "crumbs": ["Me", "Documents"], "employee": employee})
+    ensure_document_catalog()
+    if request.method == "POST" and employee:
+        doc_type = get_object_or_404(DocumentType, pk=request.POST.get("document_type"))
+        upload = request.FILES.get("file")
+        if not upload:
+            messages.error(request, "Choose a file to attach.")
+        else:
+            EmployeeDocument.objects.create(
+                employee=employee,
+                document_type=doc_type,
+                title=(request.POST.get("title") or doc_type.name)[:160],
+                file=upload,
+                identifier=(request.POST.get("identifier") or "")[:60],
+                issued_on=request.POST.get("issued_on") or None,
+                expires_on=request.POST.get("expires_on") or None,
+            )
+            messages.success(request, f"{doc_type.name} attached.")
+        folder = request.POST.get("folder") or "pending"
+        return redirect(f"{reverse('me:documents')}?folder={folder}")
+    types = list(DocumentType.objects.all())
+    uploaded = list(employee.documents.select_related("document_type")) if employee else []
+    filed = {row.document_type_id for row in uploaded if row.file}
+    query = (request.GET.get("q") or "").strip().lower()
+    folder = request.GET.get("folder") or "pending"
+    folders = []
+    for name in dict.fromkeys(item.folder for item in types):
+        slots = [item for item in types if item.folder == name]
+        if query and query not in name.lower() and not any(query in item.name.lower() for item in slots):
+            continue
+        folders.append({"name": name, "count": len(slots), "slots": slots})
+    pending = [item for item in types if item.is_mandatory and item.pk not in filed]
+    if query:
+        pending = [item for item in pending if query in item.name.lower() or query in item.folder.lower()]
+    selected = next((item for item in folders if item["name"] == folder), None)
+    adding = DocumentType.objects.filter(code=request.GET.get("add") or "").first()
+    return render(request, "portal/me_documents.html", {
+        "page_title": "My documents",
+        "documents": uploaded,
+        "folders": folders,
+        "pending": pending,
+        "folder": folder,
+        "selected": selected,
+        "adding": adding,
+        "query": request.GET.get("q") or "",
+        "crumbs": ["Me", "Documents"],
+        "employee": employee,
+    })
 
 
 @login_required
