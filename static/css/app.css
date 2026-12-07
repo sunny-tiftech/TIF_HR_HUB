@@ -103,8 +103,14 @@ img { max-width: 100%; }
 }
 .topbar .lockup, .topbar .who, .topbar .who a { color: #f3f7fb; text-decoration: none; }
 .topbar .lockup small { color: #b7cce2; }
-.topbar .btn-ghost { background: transparent; border-color: rgba(243, 247, 251, 0.45); color: #f3f7fb; }
-.topbar .btn-ghost:hover { background: rgba(255, 255, 255, 0.1); }
+.topbar .btn.btn-ghost,
+.topbar button.btn.btn-ghost {
+  background: transparent;
+  border-color: rgba(243, 247, 251, 0.75);
+  color: #f3f7fb;
+}
+.topbar .btn.btn-ghost:hover,
+.topbar button.btn.btn-ghost:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
 .topbar .avatar { background: #2f6fa8; color: #fff; }
 .topbar .search input { border-color: transparent; background: #fff; color: #1d1a16; }
 .search { flex: 1; }
