@@ -28,9 +28,12 @@
           </label>
           <button class="btn" type="submit">Send reset link</button>
         </form>
-        {% if sent %}
-          <p class="login-note">If that work email can sign in, a reset link is ready.</p>
-          {% if reset_link %}<p class="login-note">Mail is not configured on this server. <a href="{{ reset_link }}">Open the reset link</a>.</p>{% endif %}
+        {% if mailed %}
+          <p class="login-note">A reset link was sent to that work email. It expires in one hour.</p>
+        {% elif reset_link %}
+          <p class="login-note">Mail is not configured yet, so use this link. It expires in one hour. <a href="{{ reset_link }}">Open the reset link</a>.</p>
+        {% elif sent %}
+          <p class="login-note">If that work email can sign in, a reset link was sent.</p>
         {% endif %}
         {% if messages %}{% for message in messages %}<div class="errorlist">{{ message }}</div>{% endfor %}{% endif %}
         <p><a href="{% url 'accounts:login' %}">Back to sign in</a></p>

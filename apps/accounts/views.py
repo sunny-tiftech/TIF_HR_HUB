@@ -88,24 +88,38 @@ class EmailLoginView(LoginView):
         return _with_preview(self.request.user, response.url)
 
 
+def _deliver_reset(request, user):
+    token = signing.dumps({"uid": user.pk}, salt="password-reset")
+    link = request.build_absolute_uri(reverse("accounts:reset", args=[token]))
+    if not settings.EMAIL_HOST:
+        return link
+    from django.core.mail import send_mail
+
+    body = (
+        "Use this link to choose a new TIF HR HUB password. It expires in one hour.\n\n"
+        f"{link}\n\n"
+        "If you did not ask for this, you can ignore the message."
+    )
+    try:
+        send_mail("Reset your TIF HR HUB password", body, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
+    except Exception:
+        return link
+    return ""
+
+
 def forgot_password(request):
     from django.contrib.auth import get_user_model
 
-    context = {"title": "Reset password", "sent": False, "reset_link": ""}
+    context = {"title": "Reset password", "sent": False, "reset_link": "", "mailed": False}
     if request.method == "POST":
         email = (request.POST.get("email") or "").strip().lower()
         user = get_user_model().objects.filter(email__iexact=email, is_active=True).first()
         context["sent"] = True
         context["email"] = email
         if user:
-            token = signing.dumps({"uid": user.pk}, salt="password-reset")
-            link = request.build_absolute_uri(reverse("accounts:reset", args=[token]))
-            if not getattr(settings, "EMAIL_HOST", ""):
-                context["reset_link"] = link
-            else:
-                from django.core.mail import send_mail
-
-                send_mail("Reset your TIF HR HUB password", link, getattr(settings, "DEFAULT_FROM_EMAIL", "hr@tiftechnologies.com"), [user.email], fail_silently=True)
+            leftover = _deliver_reset(request, user)
+            context["reset_link"] = leftover
+            context["mailed"] = not leftover
     return render(request, "accounts/forgot.html", context)
 
 

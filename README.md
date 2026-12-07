@@ -19,6 +19,7 @@ GRANT ALL PRIVILEGES ON tif_hrms.* TO 'tifhrms'@'127.0.0.1';
 ```
 
 ```bash
+cd tif_hrms
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -37,5 +38,9 @@ Open http://127.0.0.1:8747
 | Kabir Shah, employee | kabir.shah@tiftechnologies.com | Me, inbox, directory |
 
 Password for every sample login: `Welcome@123`
+
+## Mail
+
+Password reset and leave, holiday, and announcement notices use the mail settings in `.env`. Copy the keys from `.env.example`. Leave `EMAIL_HOST` empty and the reset link stays on the forgot-password page. Fill in the host, port, username, and password to send mail. For Gmail, use `smtp.gmail.com`, port `587`, `EMAIL_USE_TLS=1`, and an app password.
 
 `python manage.py test apps.payroll` checks the CTC split and income-tax slabs. Monthly tax is an estimate under the new regime for FY 2026-27. It is not a Form 16.
