@@ -14,16 +14,105 @@
   </div>
 </header>
 
-{% if current == "about" %}
-<section class="card">
-  <h2>Professional summary</h2>
-  {% if personal and personal.summary %}<p>{{ personal.summary }}</p>{% else %}<p class="lede">No summary on file yet.</p>{% endif %}
-</section>
+{% if current == "about" or current == "information" %}
+<article class="about-sheet">
+  <h2>Professional Summary</h2>
+  {% if personal and personal.summary %}<p>{{ personal.summary }}</p>{% else %}<p class="lede">No professional summary yet.</p>{% endif %}
+  {% if skill_list %}
+  <ul class="skill-pills">{% for skill in skill_list %}<li>{{ skill }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <h2>Education</h2>
+  <h3>Degrees &amp; Certificates</h3>
+  {% for edu in education %}
+  <div class="edu-grid">
+    <div><span>Branch / specialization</span><strong>{{ edu.branch|default:"—" }}</strong></div>
+    <div><span>CGPA / percentage</span><strong>{{ edu.score|default:"—" }}</strong></div>
+    <div><span>Degree</span><strong>{{ edu.degree }}</strong></div>
+    <div><span>University / college</span><strong>{{ edu.university|default:"—" }}</strong></div>
+    <div><span>Year of completion</span><strong>{{ edu.completed_on|pretty_date }}</strong></div>
+    <div><span>Year of joining</span><strong>{{ edu.started_on|pretty_date }}</strong></div>
+  </div>
+  {% empty %}
+  <div class="edu-grid">
+    <div><span>Branch / specialization</span><strong>—</strong></div>
+    <div><span>CGPA / percentage</span><strong>—</strong></div>
+    <div><span>Degree</span><strong>—</strong></div>
+    <div><span>University / college</span><strong>—</strong></div>
+    <div><span>Year of completion</span><strong>—</strong></div>
+    <div><span>Year of joining</span><strong>—</strong></div>
+  </div>
+  {% endfor %}
+
+  <h2>Primary Details</h2>
+  <div class="edu-grid">
+    <div><span>First name</span><strong>{{ employee.first_name }}</strong></div>
+    <div><span>Last name</span><strong>{{ employee.last_name }}</strong></div>
+    <div><span>Gender</span><strong>{{ employee.get_gender_display }}</strong></div>
+    <div><span>Date of birth</span><strong>{{ employee.date_of_birth|pretty_date }}</strong></div>
+    <div><span>Marital status</span><strong>{% if personal and personal.marital_status %}{{ personal.get_marital_status_display }}{% else %}—{% endif %}</strong></div>
+    <div><span>Blood group</span><strong>{{ personal.blood_group|default:"—" }}</strong></div>
+    <div><span>Marriage date</span><strong>{% if personal %}{{ personal.marriage_date|pretty_date }}{% else %}—{% endif %}</strong></div>
+    <div><span>Physically handicapped</span><strong>{% if personal and personal.physically_handicapped %}Yes{% else %}No{% endif %}</strong></div>
+    <div><span>Nationality</span><strong>{{ personal.nationality|default:"—" }}</strong></div>
+  </div>
+
+  <h2>Contact Details</h2>
+  <div class="edu-grid">
+    <div><span>Personal email</span><strong>{{ employee.personal_email|default:"—" }}</strong></div>
+    <div><span>Work email</span><strong>{{ employee.work_email }}</strong></div>
+    <div><span>Phone</span><strong>{{ employee.phone|default:"—" }}</strong></div>
+    <div><span>UAN</span><strong>{% if personal %}{{ personal.uan|default:"—" }}{% else %}—{% endif %}</strong></div>
+  </div>
+
+  <h2>Addresses</h2>
+  <div class="edu-grid">
+    <div>
+      <span>Current address</span>
+      <strong>{% if current_address %}{{ current_address.line1 }}{% if current_address.line2 %}, {{ current_address.line2 }}{% endif %}, {{ current_address.city }}, {{ current_address.state }} {{ current_address.postal_code }}{% else %}—{% endif %}</strong>
+    </div>
+    <div>
+      <span>Permanent address</span>
+      <strong>{% if permanent_address %}{{ permanent_address.line1 }}{% if permanent_address.line2 %}, {{ permanent_address.line2 }}{% endif %}, {{ permanent_address.city }}, {{ permanent_address.state }} {{ permanent_address.postal_code }}{% else %}—{% endif %}</strong>
+    </div>
+  </div>
+</article>
 {% if can_upload_doc %}
 <form class="form-card" method="post" action="{% url 'people:save_summary' employee.employee_code %}">
   {% csrf_token %}
-  <label>About <textarea class="input" name="summary" rows="5">{% if personal %}{{ personal.summary }}{% endif %}</textarea></label>
+  <h2>Edit about</h2>
+  <label>Professional summary <textarea class="input" name="summary" rows="4">{% if personal %}{{ personal.summary }}{% endif %}</textarea></label>
+  <label>Skills, separated by commas <input class="input" name="skills" value="{% if personal %}{{ personal.skills }}{% endif %}"></label>
+  <label>Blood group <input class="input" name="blood_group" value="{% if personal %}{{ personal.blood_group }}{% endif %}"></label>
+  <label>Marital status
+    <select class="input" name="marital_status">
+      <option value="">Select</option>
+      <option value="single" {% if personal and personal.marital_status == "single" %}selected{% endif %}>Single</option>
+      <option value="married" {% if personal and personal.marital_status == "married" %}selected{% endif %}>Married</option>
+      <option value="other" {% if personal and personal.marital_status == "other" %}selected{% endif %}>Other</option>
+    </select>
+  </label>
+  <label>Marriage date <input class="input" type="date" name="marriage_date" value="{% if personal and personal.marriage_date %}{{ personal.marriage_date|date:'Y-m-d' }}{% endif %}"></label>
+  <label>Physically handicapped
+    <select class="input" name="physically_handicapped">
+      <option value="no" {% if not personal or not personal.physically_handicapped %}selected{% endif %}>No</option>
+      <option value="yes" {% if personal and personal.physically_handicapped %}selected{% endif %}>Yes</option>
+    </select>
+  </label>
+  <label>Nationality <input class="input" name="nationality" value="{% if personal %}{{ personal.nationality }}{% endif %}"></label>
+  <label>Personal email <input class="input" type="email" name="personal_email" value="{{ employee.personal_email }}"></label>
   <button class="btn" type="submit">Save about</button>
+</form>
+<form class="form-card" method="post" action="{% url 'people:save_education' employee.employee_code %}">
+  {% csrf_token %}
+  <h2>Add a degree</h2>
+  <label>Branch / specialization <input class="input" name="branch"></label>
+  <label>Degree <input class="input" name="degree" required></label>
+  <label>University / college <input class="input" name="university"></label>
+  <label>CGPA / percentage <input class="input" name="score"></label>
+  <label>Year of joining <input class="input" type="date" name="started_on"></label>
+  <label>Year of completion <input class="input" type="date" name="completed_on"></label>
+  <button class="btn" type="submit">Add education</button>
 </form>
 {% endif %}
 
@@ -82,45 +171,6 @@
     <tbody>{% for bank in banks %}<tr><td>{{ bank.bank_name }}</td><td>{{ bank.account_number }}</td><td>{{ bank.ifsc }}</td><td>{{ bank.get_account_type_display }}</td></tr>{% endfor %}</tbody>
   </table>
 </div>
-{% endif %}
-
-{% elif current == "information" %}
-<h2 class="profile-sub">Information</h2>
-<section class="profile-facts">
-  <div><span>Work email</span><strong>{{ employee.work_email }}</strong></div>
-  <div><span>Phone</span><strong>{{ employee.phone|default:"—" }}</strong></div>
-  <div><span>Personal email</span><strong>{{ employee.personal_email|default:"—" }}</strong></div>
-  <div><span>Gender</span><strong>{{ employee.get_gender_display }}</strong></div>
-  <div><span>Date of birth</span><strong>{{ employee.date_of_birth|pretty_date }}</strong></div>
-  {% if personal %}
-    <div><span>Father's name</span><strong>{{ personal.father_name|default:"—" }}</strong></div>
-    <div><span>Blood group</span><strong>{{ personal.blood_group|default:"—" }}</strong></div>
-    <div><span>Marital status</span><strong>{{ personal.get_marital_status_display|default:"—" }}</strong></div>
-    <div><span>Nationality</span><strong>{{ personal.nationality|default:"—" }}</strong></div>
-    <div><span>PAN</span><strong>{{ personal.pan_number|default:"—" }}</strong></div>
-    <div><span>Aadhaar</span><strong>{% if personal.aadhaar_last4 %}•••• {{ personal.aadhaar_last4 }}{% else %}—{% endif %}</strong></div>
-    <div><span>UAN</span><strong>{{ personal.uan|default:"—" }}</strong></div>
-  {% endif %}
-</section>
-{% if can_upload_doc %}
-<form class="form-card" method="post" action="{% url 'people:save_uan' employee.employee_code %}">
-  {% csrf_token %}
-  <h2>Provident fund UAN</h2>
-  <label>12-digit UAN <input class="input" name="uan" value="{% if personal %}{{ personal.uan }}{% endif %}" inputmode="numeric" maxlength="12"></label>
-  <button class="btn" type="submit">Save UAN</button>
-</form>
-{% endif %}
-{% if addresses %}
-<h2 class="profile-sub">Addresses</h2>
-<section class="profile-facts">{% for address in addresses %}<div><span>{{ address.get_kind_display }}</span><strong>{{ address.line1 }}</strong><small>{{ address.city }}, {{ address.state }}</small></div>{% endfor %}</section>
-{% endif %}
-{% if contacts %}
-<h2 class="profile-sub">Emergency contacts</h2>
-<section class="profile-facts">{% for contact in contacts %}<div><span>{{ contact.relation }}</span><strong>{{ contact.name }}</strong><small>{{ contact.phone }}</small></div>{% endfor %}</section>
-{% endif %}
-{% if banks %}
-<h2 class="profile-sub">Bank</h2>
-<div class="table-wrap"><table><thead><tr><th>Bank</th><th>Account</th><th>IFSC</th></tr></thead><tbody>{% for bank in banks %}<tr><td>{{ bank.bank_name }}</td><td>{{ bank.account_number }}</td><td>{{ bank.ifsc }}</td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 
 {% elif current == "assets" %}

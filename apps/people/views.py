@@ -403,7 +403,12 @@ def employee_detail(request, code):
         context["assignments"] = AssetAssignment.objects.filter(employee=employee, returned_on__isnull=True).select_related("asset", "asset__category", "asset__asset_type")
         context["asset_requests"] = AssetRequest.objects.filter(employee=employee).select_related("category")
         context["damage_charges"] = AssetDamageCharge.objects.filter(employee=employee).select_related("asset")
-    elif current == "information":
+    elif current in {"about", "information"}:
+        personal = context["personal"]
+        context["skill_list"] = [part.strip() for part in (personal.skills or "").split(",") if part.strip()] if personal else []
+        context["education"] = employee.education.all()
+        context["current_address"] = employee.addresses.filter(kind="current").first()
+        context["permanent_address"] = employee.addresses.filter(kind="permanent").first()
         context["addresses"] = employee.addresses.all()
         context["banks"] = employee.bank_accounts.all()
         context["contacts"] = employee.emergency_contacts.all()
@@ -480,8 +485,42 @@ def save_summary(request, code):
     if request.method == "POST":
         personal, _ = EmployeePersonal.objects.get_or_create(employee=employee)
         personal.summary = (request.POST.get("summary") or "").strip()
-        personal.save(update_fields=["summary"])
+        personal.skills = (request.POST.get("skills") or "").strip()[:400]
+        personal.blood_group = (request.POST.get("blood_group") or "").strip()[:8]
+        personal.marital_status = request.POST.get("marital_status") or ""
+        personal.nationality = (request.POST.get("nationality") or "Indian").strip()[:60]
+        personal.marriage_date = request.POST.get("marriage_date") or None
+        personal.physically_handicapped = request.POST.get("physically_handicapped") == "yes"
+        employee.personal_email = (request.POST.get("personal_email") or "").strip()
+        employee.save(update_fields=["personal_email", "updated_at"])
+        personal.save()
         messages.success(request, "About saved.")
+    return redirect(f"{reverse('people:employee', args=[code])}?tab=about")
+
+
+@login_required
+def save_education(request, code):
+    from apps.people.models import EmployeeEducation
+
+    employee = get_object_or_404(Employee, employee_code=code)
+    me = current_employee(request.user)
+    if not has_perm(request.user, "people.manage") and not (me and me.pk == employee.pk):
+        raise PermissionDenied("You can update only your own education.")
+    if request.method == "POST":
+        degree = (request.POST.get("degree") or "").strip()
+        if not degree:
+            messages.error(request, "Degree is required.")
+        else:
+            EmployeeEducation.objects.create(
+                employee=employee,
+                degree=degree[:160],
+                branch=(request.POST.get("branch") or "")[:120],
+                university=(request.POST.get("university") or "")[:160],
+                score=(request.POST.get("score") or "")[:20],
+                started_on=request.POST.get("started_on") or None,
+                completed_on=request.POST.get("completed_on") or None,
+            )
+            messages.success(request, "Education added.")
     return redirect(f"{reverse('people:employee', args=[code])}?tab=about")
 
 

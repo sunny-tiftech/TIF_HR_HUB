@@ -793,6 +793,16 @@ form.filter-row, form.range-form, form.decide { flex-direction: row; align-items
 .profile-facts span { font-size: 12px; margin-bottom: 4px; }
 .profile-facts strong { display: block; font-size: 15px; font-weight: 650; }
 .profile-facts small { margin-top: 2px; font-size: 12px; }
+.about-sheet { background: #fff; border: 1px solid #e6ebf1; border-radius: 16px; padding: 8px 22px 22px; }
+.about-sheet h2 { margin: 22px 0 8px; font-size: 20px; }
+.about-sheet h3 { margin: 0 0 10px; font-size: 16px; }
+.about-sheet p { margin: 0; line-height: 1.55; }
+.edu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; margin-bottom: 8px; }
+.edu-grid span { display: block; color: #667085; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.edu-grid strong { display: block; margin-top: 2px; font-weight: 650; }
+.skill-pills { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 12px 0 0; padding: 0; }
+.skill-pills li { background: #e8f6ee; color: #1d6b45; border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+.skill-pills li::before { content: "✓ "; }
 .profile-sub { margin: 8px 0 10px; font-size: 16px; }
 .asset-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .asset-stats article { background: #fff; border: 1px solid #e6ebf1; border-radius: 12px; padding: 14px 16px; }

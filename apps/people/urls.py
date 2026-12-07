@@ -12,6 +12,7 @@ urlpatterns = [
     path("people/<str:code>/documents/", views.upload_document, name="upload_document"),
     path("people/<str:code>/uan/", views.save_uan, name="save_uan"),
     path("people/<str:code>/about/", views.save_summary, name="save_summary"),
+    path("people/<str:code>/education/", views.save_education, name="save_education"),
     path("people/<str:code>/assets/<int:pk>/acknowledge/", views.acknowledge_asset, name="acknowledge_asset"),
     path("people/<str:code>/assets/damage/", views.add_damage_charge, name="add_damage_charge"),
     path("chart/", views.org_chart, name="org_chart"),

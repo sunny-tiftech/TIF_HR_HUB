@@ -89,6 +89,22 @@ class EmployeePersonal(TimeStamped):
     aadhaar_last4 = models.CharField(max_length=4, blank=True)
     uan = models.CharField(max_length=12, blank=True)
     summary = models.TextField(blank=True)
+    skills = models.CharField(max_length=400, blank=True)
+    marriage_date = models.DateField(null=True, blank=True)
+    physically_handicapped = models.BooleanField(default=False)
+
+
+class EmployeeEducation(TimeStamped):
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="education")
+    branch = models.CharField(max_length=120, blank=True)
+    degree = models.CharField(max_length=160)
+    university = models.CharField(max_length=160, blank=True)
+    score = models.CharField(max_length=20, blank=True)
+    started_on = models.DateField(null=True, blank=True)
+    completed_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-completed_on", "-started_on"]
 
 
 class EmployeeAddress(TimeStamped):
