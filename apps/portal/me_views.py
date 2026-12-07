@@ -151,7 +151,35 @@ def _attendance_board(employee, request, today):
         "colleagues": Employee.objects.exclude(pk=employee.pk).exclude(employment_status="exited").order_by("first_name"),
         "today": today,
         "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        "reg_left": _reg_left(employee, today),
+        "wfh_left": _wfh_left(employee, today),
+        "leave_types": _leave_choices(employee),
     }
+
+
+def _reg_left(employee, today):
+    used = RegularizationRequest.objects.filter(employee=employee, work_date__year=today.year, work_date__month=today.month).exclude(status="rejected").count()
+    return max(0, 5 - used)
+
+
+def _wfh_left(employee, today):
+    used = 0
+    for item in RemoteWorkRequest.objects.filter(employee=employee, kind="wfh", start_date__year=today.year).exclude(status="rejected"):
+        used += (item.end_date - item.start_date).days + 1
+    return max(0, 12 - used)
+
+
+def _leave_choices(employee):
+    from apps.leave.services import ensure_statutory_types
+
+    ensure_statutory_types()
+    codes = ["casual", "paid", "sick", "unpaid", "comp_off"]
+    gender = getattr(employee, "gender", "")
+    if gender == "female":
+        codes.append("maternity")
+    elif gender == "male":
+        codes.append("paternity")
+    return LeaveType.objects.filter(code__in=codes).order_by("name")
 
 
 def _span_stats(people, start, end):
@@ -170,6 +198,8 @@ def _span_stats(people, start, end):
 @login_required
 def attendance(request):
     employee = _need(request)
+    if request.method == "POST" and employee and request.POST.get("op") == "leave":
+        return _apply_log_leave(request, employee)
     tabs, current = qtabs(request, "me:attendance", [
         ("log", "Log"), ("calendar", "Calendar"), ("regularization", "Regularization"), ("shift", "Shift"), ("remote", "WFH & on duty"), ("partial", "Partial day"), ("policy", "Policy"),
     ], "log")
@@ -195,6 +225,31 @@ def attendance(request):
     elif employee and current == "partial":
         context["items"] = PartialDayRequest.objects.filter(employee=employee)
     return render(request, "portal/me_attendance.html", context)
+
+
+def _apply_log_leave(request, employee):
+    start_raw = request.POST.get("start_date") or ""
+    end_raw = request.POST.get("end_date") or ""
+    try:
+        start = datetime.strptime(start_raw, "%Y-%m-%d").date()
+        end = datetime.strptime(end_raw, "%Y-%m-%d").date()
+    except ValueError:
+        messages.error(request, "Choose a start and end date.")
+        return redirect("me:attendance")
+    leave_type = LeaveType.objects.filter(pk=request.POST.get("leave_type")).first()
+    reason = (request.POST.get("reason") or "").strip()
+    if leave_type is None or sum(char.isalnum() for char in reason) < 3:
+        messages.error(request, "Choose a leave type and write a short note.")
+        return redirect("me:attendance")
+    from apps.leave.services import apply_leave
+
+    try:
+        apply_leave(employee=employee, leave_type=leave_type, start=start, end=end, session=request.POST.get("session") or "full", reason=reason)
+    except (ValueError, LeaveBalance.DoesNotExist) as exc:
+        messages.error(request, str(exc) or "No balance is open for that leave type.")
+    else:
+        messages.success(request, "Leave request sent to your manager.")
+    return redirect("me:attendance")
 
 
 from apps.leave.policy_copy import LEAVE_POLICY, LEGEND

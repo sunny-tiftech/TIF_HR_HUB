@@ -117,7 +117,18 @@
               <td>0h 0m</td>
               <td>{{ row.gross }}</td>
               <td>{{ row.late|default:"—" }}</td>
-              <td>{% if row.has_log %}•{% else %}—{% endif %}</td>
+              <td class="log-menu">
+                <details>
+                  <summary aria-label="Actions for {{ row.date|date:'j M' }}">···</summary>
+                  <div>
+                    <button type="button" data-open="reg" data-date="{{ row.date|date:'Y-m-d' }}" data-label="{{ row.date|date:'d M Y' }}">Regularize</button>
+                    <button type="button" data-open="wfh" data-date="{{ row.date|date:'Y-m-d' }}" data-label="{{ row.date|date:'d M Y' }}">Apply WFH Request</button>
+                    <button type="button" data-open="od" data-date="{{ row.date|date:'Y-m-d' }}" data-label="{{ row.date|date:'d M Y' }}">Apply On Duty</button>
+                    <button type="button" data-open="partial" data-date="{{ row.date|date:'Y-m-d' }}" data-label="{{ row.date|date:'d M Y' }}">Apply Partial Day</button>
+                    <button type="button" data-open="leave" data-date="{{ row.date|date:'Y-m-d' }}" data-label="{{ row.date|date:'d M Y' }}">Request Leave</button>
+                  </div>
+                </details>
+              </td>
             </tr>
           {% endfor %}
         </tbody>
@@ -129,14 +140,20 @@
 <input class="drawer-toggle" id="open-partial" type="checkbox">
 <input class="drawer-toggle" id="open-wfh" type="checkbox">
 <input class="drawer-toggle" id="open-od" type="checkbox">
+<input class="drawer-toggle" id="open-reg" type="checkbox">
+<input class="drawer-toggle" id="open-leave" type="checkbox">
 <label class="drawer-shade" for="open-partial"></label>
 <label class="drawer-shade" for="open-wfh"></label>
 <label class="drawer-shade" for="open-od"></label>
+<label class="drawer-shade" for="open-reg"></label>
+<label class="drawer-shade" for="open-leave"></label>
 <aside class="drawer drawer-partial">
   <div class="drawer-head"><h3>Request partial day</h3><label for="open-partial">×</label></div>
   <form method="post" action="{% url 'attendance:request_partial' %}">
     {% csrf_token %}
-    <label>Select date <input class="input" type="date" name="work_date" value="{{ today|date:'Y-m-d' }}" required></label>
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <label>Select date <input class="input" type="date" name="work_date" id="partial-date" value="{{ today|date:'Y-m-d' }}" required></label>
+    <p class="muted">Shift timings: {% if assignment %}{{ assignment.shift.start_time|time:"g:i A" }} – {{ assignment.shift.end_time|time:"g:i A" }}{% else %}9:30 AM – 6:30 PM{% endif %}</p>
     <label class="check-line"><input type="radio" name="kind" value="intervening" checked> Intervening time-off</label>
     <div class="leave-at">
       <span>Will leave at</span>
@@ -152,7 +169,7 @@
         {% for person in colleagues %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}
       </select>
     </label>
-    <button class="btn" type="submit">Request</button>
+    <div class="drawer-actions"><label class="btn btn-ghost" for="open-partial">Cancel</label><button class="btn" type="submit">Request</button></div>
   </form>
 </aside>
 <aside class="drawer drawer-wfh">
@@ -160,12 +177,21 @@
   <form method="post" action="{% url 'attendance:request_remote' %}" enctype="multipart/form-data">
     {% csrf_token %}
     <input type="hidden" name="kind" value="wfh">
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <input type="hidden" name="portion" value="full" class="portion">
     <div class="from-to">
       <label>From <input class="input" type="date" name="start_date" id="wfh-from" required></label>
-      <span id="wfh-days">0 days</span>
+      <span id="wfh-days">1 day</span>
       <label>To <input class="input" type="date" name="end_date" id="wfh-to" required></label>
     </div>
-    <p class="note-box">Clock-in is necessary on WFH days to avoid being marked absent.</p>
+    <p class="past-warn" hidden>Past-dated requests aren't allowed when clock in is enabled.</p>
+    <div class="portion-picks" data-target="portion">
+      <button type="button" class="on" data-portion="full">Full Day</button>
+      <button type="button" data-portion="first">First Half</button>
+      <button type="button" data-portion="second">Second Half</button>
+    </div>
+    <p class="note-box">You are requesting for <strong id="wfh-phrase">1 day</strong> of work from home.</p>
+    <p class="note-box">Remaining balance: {{ wfh_left }} day{{ wfh_left|pluralize }}</p>
     <label>Attach file <input type="file" name="attachment"></label>
     <label>Note <textarea class="input" name="reason" rows="3" placeholder="Type here"></textarea></label>
     <label>Notify
@@ -182,11 +208,21 @@
   <form method="post" action="{% url 'attendance:request_remote' %}">
     {% csrf_token %}
     <input type="hidden" name="kind" value="on_duty">
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <input type="hidden" name="portion" value="full" class="portion">
     <div class="from-to">
-      <label>From <input class="input" type="date" name="start_date" required></label>
-      <label>To <input class="input" type="date" name="end_date" required></label>
+      <label>From <input class="input" type="date" name="start_date" id="od-from" required></label>
+      <span id="od-days">1 day</span>
+      <label>To <input class="input" type="date" name="end_date" id="od-to" required></label>
     </div>
-    <p class="note-box">Clock-in is necessary on OD days to avoid being marked absent.</p>
+    <p class="past-warn" hidden>Past-dated requests aren't allowed when clock in is enabled.</p>
+    <div class="portion-picks">
+      <button type="button" class="on" data-portion="full">Full Day</button>
+      <button type="button" data-portion="first">First Half</button>
+      <button type="button" data-portion="second">Second Half</button>
+    </div>
+    <label class="check-line"><input type="checkbox" name="hourly" value="yes"> This is an hourly On-Duty (OD) request</label>
+    <p class="note-box">You are requesting for <strong id="od-phrase">1 day</strong> of on duty.</p>
     <label>Note <textarea class="input" name="reason" rows="3" placeholder="Type here"></textarea></label>
     <label>Notify
       <select class="input" name="notify">
@@ -195,6 +231,51 @@
       </select>
     </label>
     <div class="drawer-actions"><label class="btn btn-ghost" for="open-od">Cancel</label><button class="btn" type="submit">Request</button></div>
+  </form>
+</aside>
+<aside class="drawer drawer-reg">
+  <div class="drawer-head"><h3>Request attendance regularization</h3><label for="open-reg">×</label></div>
+  <form method="post" action="{% url 'attendance:request_regularization' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <input type="hidden" name="requested_in" value="{% if assignment %}{{ assignment.shift.start_time|time:'H:i' }}{% else %}09:30{% endif %}">
+    <input type="hidden" name="requested_out" value="{% if assignment %}{{ assignment.shift.end_time|time:'H:i' }}{% else %}18:30{% endif %}">
+    <div class="from-to">
+      <p>Selected date <strong id="reg-label">—</strong></p>
+      <p>Shift timings <strong>{% if assignment %}{{ assignment.shift.start_time|time:"g:i A" }} – {{ assignment.shift.end_time|time:"g:i A" }}{% else %}9:30 AM – 6:30 PM{% endif %}</strong></p>
+    </div>
+    <input type="hidden" name="work_date" id="reg-date" required>
+    <label class="check-line"><input type="radio" checked> Raise regularization request to exempt this day from penalization policy.</label>
+    <p class="note-box">Remaining balance: {{ reg_left }} request{{ reg_left|pluralize }}</p>
+    <label>Note <textarea class="input" name="reason" rows="3" placeholder="Enter note" required></textarea></label>
+    <div class="drawer-actions"><label class="btn btn-ghost" for="open-reg">Cancel</label><button class="btn" type="submit">Request</button></div>
+  </form>
+</aside>
+<aside class="drawer drawer-leave">
+  <div class="drawer-head"><h3>Request leave</h3><label for="open-leave">×</label></div>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="leave">
+    <input type="hidden" name="session" value="full">
+    <div class="from-to">
+      <label>From <input class="input" type="date" name="start_date" id="leave-from" required></label>
+      <span id="leave-days">1 day</span>
+      <label>To <input class="input" type="date" name="end_date" id="leave-to" required></label>
+    </div>
+    <label>Select type of leave you want to apply
+      <select class="input" name="leave_type" required>
+        <option value="">Select</option>
+        {% for item in leave_types %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Note <textarea class="input" name="reason" rows="3" placeholder="Type here" required></textarea></label>
+    <label>Notify
+      <select class="input" name="notify">
+        <option value="">Search employee</option>
+        {% for person in colleagues %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="drawer-actions"><button class="btn btn-ghost" type="button" onclick="document.getElementById('open-leave').checked = false">Cancel</button><button class="btn" type="submit">Request</button></div>
   </form>
 </aside>
 <script>
@@ -210,9 +291,77 @@
   const countDays = () => {
     if (!from.value || !to.value) { days.textContent = "0 days"; return; }
     const span = Math.round((new Date(to.value) - new Date(from.value)) / 86400000) + 1;
-    days.textContent = (span > 0 ? span : 0) + " days";
+    const count = span > 0 ? span : 0;
+    const phrase = count + (count === 1 ? " day" : " days");
+    days.textContent = phrase;
+    const spoken = document.getElementById("wfh-phrase");
+    if (spoken) spoken.textContent = phrase;
   };
   if (from && to) { from.addEventListener("change", countDays); to.addEventListener("change", countDays); }
+  const countPair = (startId, endId, labelId) => {
+    const start = document.getElementById(startId);
+    const end = document.getElementById(endId);
+    const label = document.getElementById(labelId);
+    if (!start || !end || !label) return;
+    const update = () => {
+      if (!start.value || !end.value) { label.textContent = "1 day"; return; }
+      const span = Math.round((new Date(end.value) - new Date(start.value)) / 86400000) + 1;
+      const count = Math.max(span, 0);
+      const phrase = count + (count === 1 ? " day" : " days");
+      label.textContent = phrase;
+      const spoken = document.getElementById(labelId === "od-days" ? "od-phrase" : "");
+      if (spoken) spoken.textContent = phrase;
+    };
+    start.addEventListener("change", update);
+    end.addEventListener("change", update);
+  };
+  countPair("od-from", "od-to", "od-days");
+  countPair("leave-from", "leave-to", "leave-days");
+  document.querySelectorAll(".portion-picks").forEach((group) => {
+    group.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-portion]");
+      if (!button) return;
+      group.querySelectorAll("button").forEach((item) => item.classList.remove("on"));
+      button.classList.add("on");
+      const field = group.parentElement.querySelector(".portion");
+      if (field) field.value = button.dataset.portion;
+    });
+  });
+  const todayIso = new Date().toISOString().slice(0, 10);
+  document.querySelectorAll(".log-menu details").forEach((details) => {
+    details.addEventListener("toggle", () => {
+      if (!details.open) return;
+      document.querySelectorAll(".log-menu details[open]").forEach((other) => { if (other !== details) other.open = false; });
+      const panel = details.querySelector("div");
+      const summary = details.querySelector("summary");
+      if (!panel || !summary) return;
+      const rect = summary.getBoundingClientRect();
+      const height = panel.offsetHeight || 220;
+      const below = rect.bottom + 6 + height <= window.innerHeight;
+      const top = below ? rect.bottom + 6 : Math.max(8, rect.top - height - 6);
+      panel.style.top = `${top}px`;
+      panel.style.left = `${Math.max(8, Math.min(rect.right - 210, window.innerWidth - 220))}px`;
+    });
+  });
+  document.querySelectorAll("[data-open]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const date = button.dataset.date;
+      const kind = button.dataset.open;
+      button.closest("details")?.removeAttribute("open");
+      const map = { wfh: "open-wfh", od: "open-od", partial: "open-partial", reg: "open-reg", leave: "open-leave" };
+      document.querySelectorAll(".drawer-toggle").forEach((box) => { box.checked = false; });
+      const box = document.getElementById(map[kind]);
+      if (box) box.checked = true;
+      if (kind === "wfh") { document.getElementById("wfh-from").value = date; document.getElementById("wfh-to").value = date; countDays(); }
+      if (kind === "od") { document.getElementById("od-from").value = date; document.getElementById("od-to").value = date; document.getElementById("od-from").dispatchEvent(new Event("change")); }
+      if (kind === "partial") document.getElementById("partial-date").value = date;
+      if (kind === "reg") { document.getElementById("reg-date").value = date; document.getElementById("reg-label").textContent = button.dataset.label; }
+      if (kind === "leave") { document.getElementById("leave-from").value = date; document.getElementById("leave-to").value = date; document.getElementById("leave-from").dispatchEvent(new Event("change")); }
+      const summary = button.closest("details");
+      if (summary) summary.open = false;
+      document.querySelectorAll(".past-warn").forEach((note) => { note.hidden = !date || date >= todayIso; });
+    });
+  });
 </script>
 {% elif current == "policy" %}
 <section class="card policy">

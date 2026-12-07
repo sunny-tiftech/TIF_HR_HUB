@@ -613,9 +613,31 @@ tr.att-week_off td, tr.att-holiday td { background: #f7faf8; }
 #open-partial:checked ~ .drawer-partial,
 #open-wfh:checked ~ .drawer-wfh,
 #open-od:checked ~ .drawer-od,
+#open-reg:checked ~ .drawer-reg,
+#open-leave:checked ~ .drawer-leave,
 #open-partial:checked ~ label[for="open-partial"],
 #open-wfh:checked ~ label[for="open-wfh"],
-#open-od:checked ~ label[for="open-od"] { display: block; }
+#open-od:checked ~ label[for="open-od"],
+#open-reg:checked ~ label[for="open-reg"],
+#open-leave:checked ~ label[for="open-leave"] { display: block; }
+.log-menu { width: 56px; text-align: right; }
+.log-menu summary { list-style: none; cursor: pointer; font-weight: 800; letter-spacing: 1px; color: #475467; }
+.log-menu summary::-webkit-details-marker { display: none; }
+.log-menu div {
+  position: fixed; z-index: 25; min-width: 200px; background: #fff;
+  border: 1px solid #e6ebf1; border-radius: 10px; box-shadow: 0 12px 30px rgba(15, 23, 42, .14); padding: 6px;
+}
+.log-menu button {
+  display: block; width: 100%; text-align: left; background: none; border: 0;
+  padding: 9px 12px; border-radius: 8px; cursor: pointer; font: inherit; color: #1d2430;
+}
+.log-menu button:hover { background: #f4f6f8; }
+.portion-picks { display: flex; gap: 8px; }
+.portion-picks button { border: 1px solid #d7dee8; background: #fff; border-radius: 8px; padding: 8px 12px; cursor: pointer; font: inherit; }
+.portion-picks button.on { background: #eef2ff; border-color: #5b4bdb; color: #3f35b5; }
+.past-warn { color: #d92d20; margin: 0; font-size: 13px; }
+.past-warn[hidden] { display: none; }
+.drawer .from-to { justify-content: space-between; align-items: flex-end; }
 .drawer-actions { justify-content: flex-end; }
 .check-line { flex-direction: row !important; align-items: center; }
 

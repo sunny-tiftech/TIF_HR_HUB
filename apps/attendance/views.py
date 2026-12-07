@@ -221,14 +221,21 @@ def request_regularization(request):
             approver=employee.manager,
         )
         messages.success(request, "Regularization sent to your manager.")
-    return redirect("me:attendance")
+    return redirect(safe_next(request, reverse("me:attendance")))
 
 
 @login_required
 def request_remote(request):
     employee = current_employee(request.user)
     if request.method == "POST" and employee:
-        reason = request.POST.get("reason", "")
+        reason = (request.POST.get("reason") or "").strip()
+        portion = {"full": "Full day", "first": "First half", "second": "Second half"}.get(request.POST.get("portion"), "Full day")
+        bits = [portion]
+        if request.POST.get("hourly") == "yes":
+            bits.append("Hourly on duty")
+        if reason:
+            bits.append(reason)
+        reason = " · ".join(bits)
         upload = request.FILES.get("attachment")
         if upload:
             reason = f"{upload.name}\n{reason}".strip()
@@ -246,7 +253,7 @@ def request_remote(request):
             approver=approver,
         )
         messages.success(request, "Request sent to your manager.")
-    return redirect(f"{reverse('me:attendance')}?tab=remote")
+    return redirect(safe_next(request, reverse("me:attendance")))
 
 
 @login_required
@@ -283,7 +290,7 @@ def request_partial(request):
             approver=approver or employee.manager,
         )
         messages.success(request, "Partial day request sent.")
-    return redirect(f"{reverse('me:attendance')}?tab=partial")
+    return redirect(safe_next(request, reverse("me:attendance")))
 
 
 @login_required
