@@ -1,3 +1,5 @@
+from django.utils import timezone
+
 from apps.assets.models import AssetRequest
 from apps.attendance.models import OvertimeRequest, PartialDayRequest, RegularizationRequest, RemoteWorkRequest
 from apps.core.access import has_perm
@@ -107,6 +109,7 @@ def inbox_cards(user, employee, tab):
                 item.reason,
                 "leave:decide",
                 item.pk,
+                overdue=item.start_date < timezone.localdate(),
             ))
     if tab in ("all", "attendance"):
         for item in data["regularize"]:
@@ -189,17 +192,34 @@ def inbox_cards(user, employee, tab):
         for item in data["tickets"]:
             from django.urls import reverse
 
+            due = item.created_at + timezone.timedelta(hours=item.category.sla_hours)
             cards.append({
                 "kind": "Helpdesk",
                 "title": f"{item.number} · {item.subject}",
                 "meta": f"{item.requester.full_name} · {item.category.name}",
                 "detail": item.description,
                 "href": reverse("helpdesk:ticket", args=[item.number]),
+                "overdue": timezone.now() > due and item.status not in ("resolved", "closed"),
+            })
+    if tab == "all" and has_perm(user, "people.manage"):
+        from django.urls import reverse
+
+        from apps.people.models import OnboardingTask
+
+        today = timezone.localdate()
+        for task in OnboardingTask.objects.filter(is_done=False, due_on__lt=today).select_related("employee")[:20]:
+            cards.append({
+                "kind": "Onboarding",
+                "title": task.title,
+                "meta": task.employee.full_name,
+                "detail": f"Due {dmy(task.due_on)}",
+                "href": reverse("people:employee", args=[task.employee.employee_code]),
+                "overdue": True,
             })
     return cards
 
 
-def _card(kind, title, meta, detail, url_name, pk):
+def _card(kind, title, meta, detail, url_name, pk, overdue=False):
     from django.urls import reverse
 
     return {
@@ -208,4 +228,5 @@ def _card(kind, title, meta, detail, url_name, pk):
         "meta": meta,
         "detail": detail,
         "post": reverse(url_name, args=[pk]),
+        "overdue": overdue,
     }

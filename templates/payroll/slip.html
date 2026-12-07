@@ -34,7 +34,7 @@
     <div><span>Bank IFSC</span><strong>{% if bank %}{{ bank.ifsc }}{% else %}N/A{% endif %}</strong></div>
     <div><span>Bank Account</span><strong>{% if bank %}{{ bank.account_number }}{% else %}N/A{% endif %}</strong></div>
     <div><span>PAN Number</span><strong>{% if personal and personal.pan_number %}{{ personal.pan_number }}{% else %}N/A{% endif %}</strong></div>
-    <div><span>UAN</span><strong>N/A</strong></div>
+    <div><span>UAN</span><strong>{% if personal and personal.uan %}{{ personal.uan }}{% else %}N/A{% endif %}</strong></div>
   </div>
   <h2 class="payslip-section">SALARY DETAILS</h2>
   <div class="payslip-days">
@@ -53,8 +53,12 @@
     </section>
     <section>
       <h3>TAXES &amp; DEDUCTIONS</h3>
+      {% for line in slip.deductions %}
+      <p><span>{{ line.name }}</span><strong>{{ line.amount }}</strong></p>
+      {% empty %}
       <p><span>Total Income Tax</span><strong>{{ slip.tax }}</strong></p>
-      <p class="payslip-total"><span>Total Deductions (C)</span><strong>{{ slip.tax }}</strong></p>
+      {% endfor %}
+      <p class="payslip-total"><span>Total Deductions (C)</span><strong>{{ slip.deductions_total|default:slip.tax }}</strong></p>
       <h3>REIMBURSEMENTS</h3>
       <p><span>Miscellaneous Expenses</span><strong>00</strong></p>
       <p class="payslip-total"><span>Total Reimbursements (F)</span><strong>00</strong></p>

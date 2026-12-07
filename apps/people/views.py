@@ -32,7 +32,10 @@ def _can_pay(request, employee):
 
 
 def _directory_people(request):
-    qs = Employee.objects.select_related("department", "designation", "location", "business_unit", "cost_center", "manager")
+    from apps.people.services import close_finished_exits
+
+    close_finished_exits()
+    qs = Employee.objects.exclude(employment_status=Employee.Status.EXITED).select_related("department", "designation", "location", "business_unit", "cost_center", "manager")
     q = request.GET.get("q", "").strip()
     unit = request.GET.get("unit", "")
     department = request.GET.get("department", "")
@@ -309,6 +312,9 @@ def documents(request):
         title = (request.POST.get("title") or "").strip()
         category = (request.POST.get("category") or "Policies").strip() or "Policies"
         upload = request.FILES.get("file")
+        if title and not upload:
+            messages.error(request, "Attach the file before saving the document.")
+            return redirect("people:documents")
         if title:
             CompanyDocument.objects.create(
                 title=title[:160],
@@ -366,7 +372,7 @@ def employee_detail(request, code):
     tabs, current = qtabs(
         request,
         "people:employee",
-        [("about", "About"), ("job", "Job"), ("personal", "Personal"), ("documents", "Documents"), ("attendance", "Attendance"), ("leave", "Leave"), ("salary", "Salary"), ("timeline", "Timeline")],
+        [("about", "About"), ("information", "Information"), ("job", "Job"), ("personal", "Personal"), ("documents", "Documents"), ("assets", "Assets"), ("attendance", "Attendance"), ("leave", "Leave"), ("salary", "Salary"), ("timeline", "Timeline")],
         "about",
         args=[code],
     )
@@ -383,9 +389,16 @@ def employee_detail(request, code):
         "addresses": employee.addresses.all(),
         "contacts": employee.emergency_contacts.all(),
         "can_message": bool(current_employee(request.user) and current_employee(request.user).pk != employee.pk and employee.employment_status != "exited"),
+        "can_upload_doc": has_perm(request.user, "people.manage") or (current_employee(request.user) and current_employee(request.user).pk == employee.pk),
     }
     if current == "documents":
         context["documents"] = employee.documents.select_related("document_type")
+    elif current == "assets":
+        context["assignments"] = AssetAssignment.objects.filter(employee=employee).select_related("asset", "asset__category")
+    elif current == "information":
+        context["addresses"] = employee.addresses.all()
+        context["banks"] = employee.bank_accounts.all()
+        context["contacts"] = employee.emergency_contacts.all()
     elif current == "attendance":
         context["days"] = employee.attendance_days.all()[:31]
     elif current == "leave":
@@ -414,8 +427,10 @@ def employee_detail(request, code):
 
 @login_required
 def upload_document(request, code):
-    require(request, "people.manage")
     employee = get_object_or_404(Employee, employee_code=code)
+    me = current_employee(request.user)
+    if not has_perm(request.user, "people.manage") and not (me and me.pk == employee.pk):
+        raise PermissionDenied("You can file documents only on your own profile.")
     if request.method == "POST" and request.FILES.get("file"):
         from apps.people.models import DocumentType
 

@@ -34,15 +34,105 @@ def _safe_next(raw):
     return reverse(settings.LOGIN_REDIRECT_URL)
 
 
+LOCK_AFTER = 5
+LOCK_SECONDS = 15 * 60
+
+
+def _lock_key(email):
+    return f"login-fail:{(email or '').strip().lower()}"
+
+
 class EmailLoginView(LoginView):
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
 
+    def dispatch(self, request, *args, **kwargs):
+        from apps.people.services import close_finished_exits
+
+        close_finished_exits()
+        return super().dispatch(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        from django.core.cache import cache
+
+        email = (request.POST.get("username") or "").strip().lower()
+        if cache.get(_lock_key(email)):
+            messages.error(request, "Too many wrong passwords. Wait 15 minutes, or use Forgot password.")
+            return redirect("accounts:login")
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        from django.core.cache import cache
+
+        email = (self.request.POST.get("username") or "").strip().lower()
+        key = _lock_key(email)
+        count = cache.get(f"{key}:n", 0) + 1
+        cache.set(f"{key}:n", count, LOCK_SECONDS)
+        if count >= LOCK_AFTER:
+            cache.set(key, True, LOCK_SECONDS)
+            messages.error(self.request, "Too many wrong passwords. This email is locked for 15 minutes.")
+        return super().form_invalid(form)
+
     def form_valid(self, form):
+        from django.core.cache import cache
+
+        email = (self.request.POST.get("username") or "").strip().lower()
+        cache.delete(_lock_key(email))
+        cache.delete(f"{_lock_key(email)}:n")
         response = super().form_valid(form)
         if not isinstance(response, HttpResponseRedirect):
             return response
         return _with_preview(self.request.user, response.url)
+
+
+def forgot_password(request):
+    from django.contrib.auth import get_user_model
+
+    if request.method == "POST":
+        email = (request.POST.get("email") or "").strip().lower()
+        user = get_user_model().objects.filter(email__iexact=email, is_active=True).first()
+        messages.success(request, "If that email can sign in, a reset link is ready.")
+        if user:
+            token = signing.dumps({"uid": user.pk}, salt="password-reset")
+            link = request.build_absolute_uri(reverse("accounts:reset", args=[token]))
+            if not getattr(settings, "EMAIL_HOST", ""):
+                messages.info(request, f"Mail is not configured on this server. Reset link: {link}")
+            else:
+                from django.core.mail import send_mail
+
+                send_mail("Reset your TIF HR HUB password", link, getattr(settings, "DEFAULT_FROM_EMAIL", "hr@tiftechnologies.com"), [user.email], fail_silently=True)
+        return redirect("accounts:login")
+    return render_auth(request, "Reset password", "accounts/forgot.html")
+
+
+def reset_password(request, token):
+    from django.contrib.auth import get_user_model
+
+    try:
+        payload = signing.loads(token, salt="password-reset", max_age=60 * 60)
+    except signing.BadSignature:
+        messages.error(request, "That reset link has expired. Ask for a new one.")
+        return redirect("accounts:forgot")
+    user = get_user_model().objects.filter(pk=payload.get("uid"), is_active=True).first()
+    if user is None:
+        messages.error(request, "That account cannot be reset.")
+        return redirect("accounts:login")
+    if request.method == "POST":
+        password = request.POST.get("password") or ""
+        if len(password) < 8:
+            messages.error(request, "Use at least 8 characters.")
+        else:
+            user.set_password(password)
+            user.save(update_fields=["password"])
+            messages.success(request, "Password updated. Sign in with the new one.")
+            return redirect("accounts:login")
+    return render_auth(request, "Choose a new password", "accounts/reset.html")
+
+
+def render_auth(request, title, template):
+    from django.shortcuts import render
+
+    return render(request, template, {"title": title})
 
 
 @require_GET

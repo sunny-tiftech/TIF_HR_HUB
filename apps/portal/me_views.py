@@ -87,7 +87,9 @@ def _attendance_board(employee, request, today):
         else:
             kind, label = mark.status, mark.get_status_display()
         late = ""
-        if mark and mark.late_minutes:
+        if kind in {"week_off", "holiday"}:
+            late = "Comp-off / overtime" if mark and mark.first_in else ""
+        elif mark and mark.late_minutes:
             late = f"{mark.late_minutes} min late"
         elif mark and mark.first_in:
             late = "On time"
@@ -255,6 +257,22 @@ def _policy_view(code, year, employee):
         policy = dict(LEAVE_POLICY[code])
         if leave_type and leave_type.policy_summary:
             policy["summary"] = leave_type.policy_summary
+        if balance:
+            quota = leave_type.annual_quota or balance.opening or 0
+            policy["available"] = balance.available
+            policy["quota_line"] = (
+                f"You are allocated a total of {quota} days of leave in a year beginning Jan {year} till Dec {year}. "
+                f"Used {balance.used}, pending {balance.pending}, available {balance.available}."
+            )
+            running = balance.opening + balance.accrued
+            rows = [(f"01 Jan {year}", str(running), str(running))]
+            requests = LeaveRequest.objects.filter(
+                employee=employee, leave_type=leave_type, status="approved", start_date__year=year
+            ).order_by("start_date")
+            for item in requests:
+                running -= item.days
+                rows.append((item.start_date.strftime("%d %b %Y"), f"-{item.days}", str(running)))
+            policy["rows"] = list(reversed(rows))
         return code, policy
     quota = leave_type.annual_quota if leave_type else 0
     summary = leave_type.policy_summary if leave_type and leave_type.policy_summary else f"{leave_type.name} follows the yearly count set by the company."

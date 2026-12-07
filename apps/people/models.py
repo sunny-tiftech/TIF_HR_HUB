@@ -84,6 +84,7 @@ class EmployeePersonal(TimeStamped):
     nationality = models.CharField(max_length=60, default="Indian")
     pan_number = models.CharField(max_length=10, blank=True)
     aadhaar_last4 = models.CharField(max_length=4, blank=True)
+    uan = models.CharField(max_length=12, blank=True)
 
 
 class EmployeeAddress(TimeStamped):

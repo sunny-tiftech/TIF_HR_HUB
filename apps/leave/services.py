@@ -5,7 +5,20 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.attendance.models import AttendanceDay
-from apps.leave.models import LeaveBalance, LeaveEncashment, LeaveRequest
+from apps.leave.models import LeaveBalance, LeaveEncashment, LeaveRequest, LeaveType
+
+
+def ensure_statutory_types():
+    specs = (
+        ("maternity", "Maternity leave", Decimal("182"), "26 weeks for eligible women."),
+        ("paternity", "Paternity leave", Decimal("15"), "For eligible men."),
+        ("comp_off", "Comp off", Decimal("0"), "Days granted after working a weekly off or holiday."),
+    )
+    for code, name, quota, summary in specs:
+        LeaveType.objects.get_or_create(
+            code=code,
+            defaults={"name": name, "annual_quota": quota, "is_paid": True, "policy_summary": summary},
+        )
 
 
 def span_days(start, end, session):
@@ -30,9 +43,14 @@ def apply_leave(*, employee, leave_type, start, end, session, reason):
     if overlap:
         raise ValueError("Those dates already have a leave request.")
     if leave_type.is_paid:
-        balance = LeaveBalance.objects.select_for_update().get(
-            employee=employee, leave_type=leave_type, year=start.year
-        )
+        try:
+            balance = LeaveBalance.objects.select_for_update().get(
+                employee=employee, leave_type=leave_type, year=start.year
+            )
+        except LeaveBalance.DoesNotExist:
+            balance = LeaveBalance.objects.create(
+                employee=employee, leave_type=leave_type, year=start.year, opening=leave_type.annual_quota
+            )
         if balance.available < days:
             raise ValueError(f"Only {balance.available} {leave_type.name} days are available.")
         balance.pending += days

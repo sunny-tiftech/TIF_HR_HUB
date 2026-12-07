@@ -118,6 +118,7 @@ img { max-width: 100%; }
   width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
   background: #2b241e; color: #f6efe6; font-size: 12px; font-weight: 700;
 }
+.person-line { display: flex; align-items: center; gap: 10px; }
 .content { padding: 22px 26px 48px; min-width: 0; }
 .sheet {
   background: #fff;

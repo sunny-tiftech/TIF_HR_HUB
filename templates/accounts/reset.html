@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>New password · TIF HR HUB</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=92">
+</head>
+<body class="login-body">
+  <main class="login-shell">
+    <section class="login-panel">
+      <div class="login-card">
+        <h2 class="serif">Choose a new password</h2>
+        <form method="post">
+          {% csrf_token %}
+          <label>New password <input class="input" type="password" name="password" required minlength="8"></label>
+          <button class="btn" type="submit">Update password</button>
+        </form>
+        {% if messages %}{% for message in messages %}<div class="errorlist">{{ message }}</div>{% endfor %}{% endif %}
+      </div>
+    </section>
+  </main>
+</body>
+</html>

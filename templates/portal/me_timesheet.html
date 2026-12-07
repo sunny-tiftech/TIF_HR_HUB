@@ -7,6 +7,7 @@
   {% if sheet %}
   <section class="attend-block">
     <h2>Week of {{ sheet.week_start|pretty_date }}</h2>
+    {% if editable %}<p><a class="btn" href="?tab=add">Add time</a></p>{% endif %}
     <p class="muted">{{ sheet.get_status_display }} · {{ sheet.total_hours }} h{% if sheet.decision_note %} · {{ sheet.decision_note }}{% endif %}</p>
     <div class="table-wrap">
       <table>

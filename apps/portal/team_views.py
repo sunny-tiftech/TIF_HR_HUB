@@ -64,6 +64,9 @@ def summary(request):
     leaves_today = list(LeaveRequest.objects.filter(employee_id__in=ids, status="approved", start_date__lte=today, end_date__gte=today).select_related("employee", "leave_type"))
     on_leave_ids = {item.employee_id for item in leaves_today}
     remote_ids = set(AttendancePunch.objects.filter(employee_id__in=ids, source="remote", punched_at__date=today).values_list("employee_id", flat=True))
+    from apps.organization.models import Holiday
+
+    holiday_ids = set(ids) if Holiday.objects.filter(holiday_date=today).exists() else set()
     cards = []
     on_time = late = remote_count = wfh = 0
     not_in = []
@@ -73,7 +76,7 @@ def summary(request):
             badge = ""
         else:
             badge = _badge(day)
-            if badge == "NOT IN YET":
+            if badge == "NOT IN YET" and today.weekday() < 5 and person.id not in holiday_ids:
                 not_in.append({"person": person, "color": AVATAR_COLORS[person.id % len(AVATAR_COLORS)]})
         if day and day.first_in and person.id not in on_leave_ids:
             if day.late_minutes:

@@ -91,7 +91,7 @@
             <td>Not Available</td>
             <td>Not Available</td>
             <td class="row-actions">
-              <button class="icon ok" name="action" value="approve" formaction="" onclick="this.form.querySelectorAll('input[name=punch]').forEach(box => box.checked = box.value === '{{ punch.pk }}')">✓</button>
+              <button class="icon ok" name="action" value="approve" onclick="this.form.querySelectorAll('input[name=punch]').forEach(box => box.checked = box.value === '{{ punch.pk }}')">✓</button>
               <button class="icon no" name="action" value="reject" onclick="this.form.querySelectorAll('input[name=punch]').forEach(box => box.checked = box.value === '{{ punch.pk }}')">✕</button>
             </td>
           </tr>

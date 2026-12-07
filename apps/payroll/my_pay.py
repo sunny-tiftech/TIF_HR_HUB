@@ -185,6 +185,9 @@ def _breakdown(annual):
 
 
 def _salary_rows(employee):
+    from apps.payroll.services import sync_released_salary
+
+    sync_released_salary(employee)
     salary = EmployeeSalary.objects.filter(employee=employee, is_current=True).first()
     rows, gross = _breakdown(salary.annual_ctc if salary else 0)
     return salary, rows, gross
@@ -328,7 +331,17 @@ def _tax_snapshot(employee, fiscal, today):
     config_deduction = _statutory().standard_deduction
     sections, accepted, extra_income, _houses, _incomes = _group_rollups(employee, fiscal)
     annual_gross = money(annual_gross + extra_income)
-    taxable = money(max(Decimal("0"), annual_gross - config_deduction - accepted))
+    # The company runs the new regime. Chapter VI-A investments such as 80C are not deducted.
+    # Employer NPS under 80CCD(2) still reduces taxable salary.
+    employer_nps = Decimal("0")
+    for section in sections:
+        if section["key"] != "other":
+            continue
+        employer_nps = sum(
+            (line["accepted"] for line in section["lines"] if line["section"] == "80CCD(2)"),
+            Decimal("0"),
+        )
+    taxable = money(max(Decimal("0"), annual_gross - config_deduction - employer_nps))
     computation = tax_computation(taxable, fiscal)
     tax = computation["total"]
     monthly = money(tax / Decimal("12")) if tax else Decimal("0")
@@ -355,12 +368,12 @@ def _tax_snapshot(employee, fiscal, today):
         "sections": sections,
         "months": months,
         "standard_deduction": config_deduction,
-        "declared_deduction": accepted,
+        "declared_deduction": money(employer_nps),
         "computation": computation,
         "earnings": earnings,
         "salary_received": money(annual_gross - extra_income),
         "other_income": extra_income,
-        "salary_taxable": money(max(Decimal("0"), annual_gross - extra_income - config_deduction - accepted)),
+        "salary_taxable": money(max(Decimal("0"), annual_gross - extra_income - config_deduction - employer_nps)),
     }
 
 
@@ -720,7 +733,29 @@ def _slip_document(employee, year, month):
     tax = _tax_snapshot(employee, fiscal, date(year, month, 1))["monthly"]
     net = money(total - tax)
     cycle = PayrollCycle.objects.filter(year=year, month=month).first()
-    payslip = Payslip.objects.filter(employee=employee, cycle=cycle).first() if cycle else None
+    payslip = Payslip.objects.filter(employee=employee, cycle=cycle).prefetch_related("lines").first() if cycle else None
+    if payslip and payslip.lines.exists():
+        earnings = [{"name": line.name, "amount": _plain(line.amount)} for line in payslip.lines.all() if line.kind == "earning"]
+        deductions = [{"name": line.name, "amount": _plain(line.amount)} for line in payslip.lines.all() if line.kind == "deduction"]
+        ded_total = payslip.total_deductions
+        total = payslip.gross_earnings
+        net = payslip.net_pay
+        working = payslip.working_days
+        lop = payslip.lop_days
+        payable = Decimal(working) - Decimal(lop)
+        return {
+            "earnings": earnings,
+            "deductions": deductions,
+            "total": _plain(total),
+            "deductions_total": _plain(ded_total),
+            "tax": _plain(next((line.amount for line in payslip.lines.all() if "tax" in line.name.lower()), Decimal("0"))),
+            "net": _plain(net),
+            "words": _words(net),
+            "actual": _day_text(payable),
+            "working": _day_text(working),
+            "lop": _day_text(lop),
+            "payable": _day_text(payable, whole=True),
+        }
     if payslip:
         working = payslip.working_days
         lop = payslip.lop_days
@@ -731,9 +766,28 @@ def _slip_document(employee, year, month):
         working = calendar.monthrange(year, month)[1]
         lop = Decimal("0")
     payable = Decimal(working) - Decimal(lop)
+    from apps.payroll.services import _statutory, professional_tax
+
+    config = _statutory()
+    basic = next((row["monthly"] for row in rows if row["name"] == "Basic"), Decimal("0"))
+    pf = money(min(money(basic), money(config.pf_wage_ceiling)) * Decimal(config.pf_employee_percent) / Decimal("100")) if basic else Decimal("0")
+    state = ""
+    salary = EmployeeSalary.objects.filter(employee=employee, is_current=True).select_related("pay_group").first()
+    if salary:
+        state = salary.pay_group.state_for_pt
+    pt = professional_tax(state, total) if total else Decimal("0")
+    deductions = [
+        {"name": "Provident fund (employee)", "amount": _plain(pf)},
+        {"name": "Professional tax", "amount": _plain(pt)},
+        {"name": "Tax deducted at source", "amount": _plain(tax)},
+    ]
+    ded_total = money(pf + pt + tax)
+    net = money(total - ded_total)
     return {
         "earnings": earnings,
+        "deductions": deductions,
         "total": _plain(total),
+        "deductions_total": _plain(ded_total),
         "tax": _plain(tax),
         "net": _plain(net),
         "words": _words(net),
@@ -784,16 +838,15 @@ def _form16_document(person, fiscal, tax, company):
         })
     house = money(next((section["accepted"] for section in tax["sections"] if section["key"] == "house"), Decimal("0")))
     via = {
-        "80c": money(next((section["accepted"] for section in tax["sections"] if section["key"] == "80c"), Decimal("0"))),
-        "80ccd1b": _sum_section(tax["sections"], "80CCD(1B)"),
-        "80d": _sum_section(tax["sections"], "80D"),
-        "80e": _sum_section(tax["sections"], "80E"),
-        "80g": _sum_section(tax["sections"], "80G"),
-        "80tta": _sum_section(tax["sections"], "80TTA"),
+        "80c": money(0),
+        "80ccd1b": money(0),
+        "80d": money(0),
+        "80e": money(0),
+        "80g": money(0),
+        "80tta": money(0),
     }
-    named = via["80c"] + via["80ccd1b"] + via["80d"] + via["80e"] + via["80g"] + via["80tta"]
-    via["other"] = money(max(Decimal("0"), tax["declared_deduction"] - house - named))
-    via["total"] = money(tax["declared_deduction"] - house)
+    via["other"] = money(tax["declared_deduction"])
+    via["total"] = money(tax["declared_deduction"])
     salary_income = money(max(Decimal("0"), tax["salary_received"] - tax["standard_deduction"]))
     gross_total = money(salary_income + tax["other_income"] - house)
     signatory = (

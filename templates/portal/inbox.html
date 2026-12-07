@@ -4,6 +4,7 @@
 {% for card in cards %}
   <article class="card" style="margin-bottom:10px">
     <span class="pill">{{ card.kind }}</span>
+    {% if card.overdue %}<span class="pill pill-bad">Overdue</span>{% endif %}
     <h3 class="serif" style="margin:8px 0 4px">{{ card.title }}</h3>
     <p class="muted">{{ card.meta }}</p>
     {% if card.detail %}<p>{{ card.detail }}</p>{% endif %}

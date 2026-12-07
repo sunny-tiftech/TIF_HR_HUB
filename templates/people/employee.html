@@ -71,6 +71,38 @@
 </div>
 {% endif %}
 
+{% elif current == "information" %}
+<section class="profile-facts">
+  <div><span>Work email</span><strong>{{ employee.work_email }}</strong></div>
+  <div><span>Phone</span><strong>{{ employee.phone|default:"—" }}</strong></div>
+  <div><span>Personal email</span><strong>{{ employee.personal_email|default:"—" }}</strong></div>
+  {% if personal %}<div><span>UAN</span><strong>{{ personal.uan|default:"—" }}</strong></div>{% endif %}
+</section>
+{% if addresses %}
+<h2 class="profile-sub">Addresses</h2>
+<section class="profile-facts">{% for address in addresses %}<div><span>{{ address.get_kind_display }}</span><strong>{{ address.line1 }}</strong><small>{{ address.city }}, {{ address.state }}</small></div>{% endfor %}</section>
+{% endif %}
+{% if contacts %}
+<h2 class="profile-sub">Emergency contacts</h2>
+<section class="profile-facts">{% for contact in contacts %}<div><span>{{ contact.relation }}</span><strong>{{ contact.name }}</strong><small>{{ contact.phone }}</small></div>{% endfor %}</section>
+{% endif %}
+{% if banks %}
+<h2 class="profile-sub">Bank</h2>
+<div class="table-wrap"><table><thead><tr><th>Bank</th><th>Account</th><th>IFSC</th></tr></thead><tbody>{% for bank in banks %}<tr><td>{{ bank.bank_name }}</td><td>{{ bank.account_number }}</td><td>{{ bank.ifsc }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+
+{% elif current == "assets" %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Tag</th><th>Asset</th><th>Category</th><th>Assigned</th><th>Returned</th></tr></thead>
+    <tbody>
+      {% for row in assignments %}
+      <tr><td>{{ row.asset.tag }}</td><td>{{ row.asset.name }}</td><td>{{ row.asset.category.name }}</td><td>{{ row.assigned_on|pretty_date }}</td><td>{{ row.returned_on|pretty_date }}</td></tr>
+      {% empty %}<tr><td class="empty" colspan="5">No assets assigned.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
 {% elif current == "documents" %}
 <div class="table-wrap">
   <table>
@@ -90,7 +122,7 @@
     </tbody>
   </table>
 </div>
-{% if "people.manage" in perm_codes %}
+{% if can_upload_doc %}
 <form class="form-card" method="post" action="{% url 'people:upload_document' employee.employee_code %}" enctype="multipart/form-data">
   {% csrf_token %}
   <h2>Add a document</h2>

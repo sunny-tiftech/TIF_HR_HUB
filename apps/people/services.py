@@ -54,3 +54,28 @@ def provision_employee(data, password):
     for title in ("Collect ID proof", "Issue laptop", "Introduce the team"):
         OnboardingTask.objects.create(employee=employee, title=title, due_on=employee.date_of_joining)
     return employee
+
+
+def close_finished_exits():
+    """Once the last working day has passed, the login and the directory stop counting the person."""
+    from django.utils import timezone
+
+    from apps.people.models import Resignation
+
+    today = timezone.localdate()
+    rows = Resignation.objects.filter(status__in=[Resignation.Status.APPROVED, Resignation.Status.COMPLETED]).select_related("employee__user")
+    for item in rows:
+        last = item.approved_last_day or item.requested_last_day
+        if item.status != Resignation.Status.COMPLETED and (last is None or last > today):
+            continue
+        employee = item.employee
+        if employee.employment_status != Employee.Status.EXITED or employee.date_of_exit != last:
+            employee.employment_status = Employee.Status.EXITED
+            employee.date_of_exit = last
+            employee.save(update_fields=["employment_status", "date_of_exit", "updated_at"])
+        if employee.user_id and employee.user.is_active:
+            employee.user.is_active = False
+            employee.user.save(update_fields=["is_active"])
+        if item.status != Resignation.Status.COMPLETED:
+            item.status = Resignation.Status.COMPLETED
+            item.save(update_fields=["status", "updated_at"])

@@ -31,6 +31,9 @@ def wall(request):
             body = request.POST.get("body", "").strip()
             if body:
                 Post.objects.create(author=me, body=body)
+                from apps.core.notices import send_notice
+
+                send_notice("announcement", author=me.full_name, body=body[:240])
                 messages.success(request, "Posted to the wall.")
             else:
                 messages.error(request, "Write something before posting.")

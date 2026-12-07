@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load hrms %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<p class="lede">Leave, holiday, and announcement messages. Placeholders such as {employee}, {status}, {name}, {date}, {author}, and {body} are filled when the activity happens. Each send is kept in the log even when mail is not configured.</p>
+{% for template in templates %}
+<form class="form-card" method="post">
+  {% csrf_token %}
+  <h2>{{ template.name }}</h2>
+  <input type="hidden" name="template" value="{{ template.pk }}">
+  <label>Subject <input class="input" name="subject" value="{{ template.subject }}"></label>
+  <label>Body <textarea class="input" name="body" rows="4">{{ template.body }}</textarea></label>
+  <button class="btn" type="submit">Save template</button>
+</form>
+{% endfor %}
+<h2 class="profile-sub">Recent sends</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>When</th><th>Kind</th><th>To</th><th>Subject</th></tr></thead>
+    <tbody>
+      {% for log in logs %}
+      <tr><td>{{ log.created_at|date:"d M Y H:i" }}</td><td>{{ log.code }}</td><td>{{ log.to_email|default:"Company log" }}</td><td>{{ log.subject }}</td></tr>
+      {% empty %}<tr><td class="empty" colspan="4">Nothing has been sent yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

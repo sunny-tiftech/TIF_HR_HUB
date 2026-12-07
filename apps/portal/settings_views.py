@@ -43,6 +43,9 @@ def roles(request):
 @login_required
 def users(request):
     require(request, "settings.manage")
+    from apps.people.services import close_finished_exits
+
+    close_finished_exits()
     rows = []
     for link in UserRole.objects.select_related("user", "role").order_by("user__email", "role__name"):
         rows.append({"cells": [plain(link.user.email), plain(link.user.get_full_name() or "—"), plain(link.role.name), status("active" if link.user.is_active else "closed")]})
@@ -174,3 +177,60 @@ def payroll(request):
         messages.success(request, "Statutory settings saved.")
         return redirect("settings:payroll")
     return render(request, "portal/settings_payroll.html", {"page_title": "Payroll settings", "config": config, "groups": PayGroup.objects.all(), "crumbs": ["Settings", "Payroll"]})
+
+
+@login_required
+def festivals(request):
+    require(request, "settings.manage")
+    from apps.organization.models import Holiday, HolidayCalendar
+
+    year = int(request.GET.get("year") or timezone.localdate().year)
+    calendar = HolidayCalendar.objects.filter(year=year).order_by("name").first()
+    if calendar is None:
+        calendar = HolidayCalendar.objects.create(name=f"Festival leave {year}", year=year)
+    if request.method == "POST":
+        name = (request.POST.get("name") or "").strip()
+        raw = request.POST.get("holiday_date") or ""
+        if name and raw:
+            holiday, _ = Holiday.objects.update_or_create(
+                calendar=calendar,
+                name=name[:120],
+                defaults={"holiday_date": raw, "is_optional": bool(request.POST.get("is_optional"))},
+            )
+            from apps.core.notices import send_notice
+
+            send_notice("holiday", name=holiday.name, date=holiday.holiday_date)
+            messages.success(request, f"{holiday.name} saved for {year}.")
+        return redirect(f"{reverse('settings:festivals')}?year={year}")
+    holidays = calendar.holidays.order_by("holiday_date")
+    years = list(range(timezone.localdate().year - 1, timezone.localdate().year + 3))
+    return render(request, "portal/settings_festivals.html", {
+        "page_title": "Festival leave",
+        "calendar": calendar,
+        "holidays": holidays,
+        "year": year,
+        "years": years,
+        "crumbs": ["Settings", "Festival leave"],
+    })
+
+
+@login_required
+def emails(request):
+    require(request, "settings.manage")
+    from apps.core.notices import ensure_templates
+    from apps.organization.models import EmailLog, EmailTemplate
+
+    ensure_templates()
+    if request.method == "POST":
+        template = get_object_or_404(EmailTemplate, pk=request.POST.get("template"))
+        template.subject = (request.POST.get("subject") or template.subject)[:160]
+        template.body = request.POST.get("body") or template.body
+        template.save(update_fields=["subject", "body", "updated_at"])
+        messages.success(request, f"{template.name} saved.")
+        return redirect("settings:emails")
+    return render(request, "portal/settings_emails.html", {
+        "page_title": "Email templates",
+        "templates": EmailTemplate.objects.all(),
+        "logs": EmailLog.objects.all()[:12],
+        "crumbs": ["Settings", "Email templates"],
+    })

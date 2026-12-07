@@ -4,8 +4,8 @@
 {% include "includes/page_head.html" %}
 <p class="lede">Everyone in {{ month }}, including dates that have already passed.</p>
 <div class="grid-3">
-  <section class="card"><h2 class="serif">Birthdays</h2><ul class="list">{% for person in birthdays %}<li>{{ person.full_name }} · {{ person.department.name }} · {{ person.date_of_birth|date:"j M" }}</li>{% empty %}<li>No birthdays in {{ month }}.</li>{% endfor %}</ul></section>
-  <section class="card"><h2 class="serif">Work anniversaries</h2><ul class="list">{% for person in anniversaries %}<li>{{ person.full_name }} · joined {{ person.date_of_joining|pretty_date }}</li>{% empty %}<li>No anniversaries in {{ month }}.</li>{% endfor %}</ul></section>
-  <section class="card"><h2 class="serif">New joinees</h2><ul class="list">{% for person in new_joinees %}<li>{{ person.full_name }} · {{ person.date_of_joining|pretty_date }}</li>{% empty %}<li>No joinings in {{ month }}.</li>{% endfor %}</ul></section>
+  <section class="card"><h2 class="serif">Birthdays</h2><ul class="list">{% for person in birthdays %}<li class="person-line"><span class="avatar" style="background: {{ person.pk|avatar_color }}">{{ person.full_name|initials }}</span><span>{{ person.full_name }} · {{ person.department.name }} · {{ person.date_of_birth|date:"d M" }}</span></li>{% empty %}<li>No birthdays in {{ month }}.</li>{% endfor %}</ul></section>
+  <section class="card"><h2 class="serif">Work anniversaries</h2><ul class="list">{% for person in anniversaries %}<li class="person-line"><span class="avatar" style="background: {{ person.pk|avatar_color }}">{{ person.full_name|initials }}</span><span>{{ person.full_name }} · joined {{ person.date_of_joining|pretty_date }}</span></li>{% empty %}<li>No anniversaries in {{ month }}.</li>{% endfor %}</ul></section>
+  <section class="card"><h2 class="serif">New joinees</h2><ul class="list">{% for person in new_joinees %}<li class="person-line"><span class="avatar" style="background: {{ person.pk|avatar_color }}">{{ person.full_name|initials }}</span><span>{{ person.full_name }} · {{ person.date_of_joining|pretty_date }}</span></li>{% empty %}<li>No joinings in {{ month }}.</li>{% endfor %}</ul></section>
 </div>
 {% endblock %}

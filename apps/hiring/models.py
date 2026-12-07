@@ -56,6 +56,7 @@ class Candidate(TimeStamped):
     experience_years = models.DecimalField(max_digits=4, decimal_places=1, default=0)
     notice_days = models.PositiveSmallIntegerField(default=30)
     in_talent_pool = models.BooleanField(default=False)
+    resume = models.FileField(upload_to="resumes/", blank=True)
 
     class Meta:
         ordering = ["-created_at"]

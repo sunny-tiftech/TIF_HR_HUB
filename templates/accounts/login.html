@@ -7,7 +7,7 @@
   <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
   <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
-  <link rel="stylesheet" href="/static/css/app.css?v=92">
+  <link rel="stylesheet" href="/static/css/app.css?v=93">
 </head>
 <body class="login-body">
   <main class="login-shell">
@@ -32,6 +32,7 @@
           </label>
           <button class="btn" type="submit">Continue</button>
         </form>
+        <p><a href="{% url 'accounts:forgot' %}">Forgot password</a></p>
         {% if messages %}
           {% for message in messages %}<div class="errorlist">{{ message }}</div>{% endfor %}
         {% endif %}

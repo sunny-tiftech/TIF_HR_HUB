@@ -10,7 +10,10 @@
   {% if manage %}
     <label>Status
       <select class="input" name="status">
-        <option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+        <option value="open" {% if ticket.status == "open" %}selected{% endif %}>Open</option>
+        <option value="in_progress" {% if ticket.status == "in_progress" %}selected{% endif %}>In progress</option>
+        <option value="resolved" {% if ticket.status == "resolved" %}selected{% endif %}>Resolved</option>
+        <option value="closed" {% if ticket.status == "closed" %}selected{% endif %}>Closed</option>
       </select>
     </label>
     <label><input type="checkbox" name="internal"> Internal note</label>

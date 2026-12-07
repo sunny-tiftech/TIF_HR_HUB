@@ -15,6 +15,7 @@ from apps.payroll.models import (
     LoanInstallment,
     PayrollInput,
     Payslip,
+    SalaryRevision,
     PayslipLine,
     ProfessionalTaxSlab,
     SalaryComponent,
@@ -175,8 +176,10 @@ def compute_pay(employee, cycle, payroll_input, salary=None):
             }
         )
 
-    pf_ee = Decimal("0.00")
-    pf_er = Decimal("0.00")
+    basic = earned.get("basic", Decimal("0.00"))
+    pf_base = min(money(basic), money(config.pf_wage_ceiling))
+    pf_ee = money(pf_base * Decimal(config.pf_employee_percent) / Decimal("100")) if pf_base else Decimal("0.00")
+    pf_er = pf_ee
     esi_ee = Decimal("0.00")
     esi_er = Decimal("0.00")
     full_gross = sum(
@@ -378,6 +381,23 @@ def finalize_cycle(cycle, user):
     cycle.finalized_by = user
     cycle.save(update_fields=["status", "finalized_at", "finalized_by", "updated_at"])
     return cycle
+
+
+def sync_released_salary(employee):
+    """A released revision should be the salary people see, from its own effective date."""
+    revision = (
+        SalaryRevision.objects.filter(employee=employee, status=SalaryRevision.Status.RELEASED)
+        .order_by("-effective_from", "-id")
+        .first()
+    )
+    if revision is None:
+        return None
+    current = EmployeeSalary.objects.filter(employee=employee, is_current=True).first()
+    if current is None:
+        return None
+    if current.annual_ctc == revision.new_ctc and current.effective_from == revision.effective_from:
+        return current
+    return assign_salary(employee, current.structure, current.pay_group, revision.new_ctc, revision.effective_from)
 
 
 def assign_salary(employee, structure, pay_group, annual_ctc, effective_from):

@@ -46,7 +46,7 @@ def requests(request):
 @login_required
 def apply(request):
     employee = current_employee(request.user)
-    form = LeaveApplyForm(request.POST or None)
+    form = LeaveApplyForm(request.POST or None, employee=employee)
     if request.method == "POST" and form.is_valid() and employee:
         try:
             apply_leave(employee=employee, leave_type=form.cleaned_data["leave_type"], start=form.cleaned_data["start_date"], end=form.cleaned_data["end_date"], session=form.cleaned_data["session"], reason=form.cleaned_data["reason"])
@@ -55,7 +55,7 @@ def apply(request):
         else:
             messages.success(request, "Leave request sent to your manager.")
             return redirect("me:leave")
-    return render(request, "ui/form.html", {"form": form, "page_title": "Apply leave", "crumbs": ["Me", "Leave", "Apply"], "submit_label": "Submit request", "cancel_href": reverse("me:leave"), "intro": "Casual, paid, paternity, and sick leave check the balance. Unpaid leave does not."})
+    return render(request, "ui/form.html", {"form": form, "page_title": "Apply leave", "crumbs": ["Me", "Leave", "Apply"], "submit_label": "Submit request", "cancel_href": reverse("me:leave"), "intro": "The end date cannot be before the start date. Maternity leave is for women and paternity leave is for men. Comp-off uses days granted by HR. Read the policy from Me → Leave → Policy."})
 
 
 @login_required
@@ -66,6 +66,17 @@ def decide(request, pk):
     if request.method == "POST":
         try:
             decide_leave(item, action=request.POST.get("action"), note=request.POST.get("note", ""))
+            from apps.core.notices import send_notice
+
+            send_notice(
+                "leave",
+                item.employee.work_email,
+                employee=item.employee.full_name,
+                leave_type=item.leave_type.name,
+                start=item.start_date,
+                end=item.end_date,
+                status=item.status,
+            )
             messages.success(request, "Leave updated.")
         except ValueError as exc:
             messages.error(request, str(exc))

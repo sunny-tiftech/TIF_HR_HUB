@@ -104,6 +104,30 @@ class HolidayCalendar(TimeStamped):
         return f"{self.name} {self.year}"
 
 
+class EmailTemplate(TimeStamped):
+    code = models.SlugField(max_length=40, unique=True)
+    name = models.CharField(max_length=80)
+    subject = models.CharField(max_length=160)
+    body = models.TextField()
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class EmailLog(TimeStamped):
+    template = models.ForeignKey(EmailTemplate, null=True, blank=True, on_delete=models.SET_NULL, related_name="logs")
+    code = models.SlugField(max_length=40)
+    to_email = models.EmailField(blank=True)
+    subject = models.CharField(max_length=160)
+    body = models.TextField()
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
 class Holiday(TimeStamped):
     calendar = models.ForeignKey(HolidayCalendar, on_delete=models.CASCADE, related_name="holidays")
     name = models.CharField(max_length=120)

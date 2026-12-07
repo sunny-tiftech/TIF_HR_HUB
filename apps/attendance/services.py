@@ -59,12 +59,16 @@ def record_punch(employee, direction, source=AttendancePunch.Source.WEB, note=""
         minutes = int((day.last_out - day.first_in).total_seconds() // 60)
         break_minutes = assignment.shift.break_minutes if assignment else 0
         day.worked_minutes = max(minutes - break_minutes, 0)
-    if day.first_in and assignment:
+    off_day = work_date.weekday() >= 5
+    if day.first_in and assignment and not off_day:
         local_in = timezone.localtime(day.first_in)
         start = datetime.combine(local_in.date(), assignment.shift.start_time, tzinfo=local_in.tzinfo)
         grace = timedelta(minutes=assignment.shift.grace_minutes)
         late = int((local_in - (start + grace)).total_seconds() // 60)
         day.late_minutes = max(late, 0)
+    elif off_day:
+        day.late_minutes = 0
+        day.note = (day.note or "Worked on a weekly off. Review for comp-off or overtime.").strip()
     if day.status not in (AttendanceDay.Status.LEAVE, AttendanceDay.Status.HOLIDAY, AttendanceDay.Status.WEEK_OFF):
         day.status = AttendanceDay.Status.WFH if source == AttendancePunch.Source.REMOTE else AttendanceDay.Status.PRESENT
     if note:

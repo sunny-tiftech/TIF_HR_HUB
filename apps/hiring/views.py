@@ -117,28 +117,44 @@ def candidate_new(request):
         email = (request.POST.get("email") or "").strip()
         job = JobOpening.objects.filter(pk=request.POST.get("job")).first()
         stage = PipelineStage.objects.filter(pk=request.POST.get("stage")).first()
-        if not name or not email or job is None or stage is None:
-            messages.error(request, "Name, email, job, and stage are required.")
+        phone = (request.POST.get("phone") or "").strip()
+        digits = "".join(ch for ch in phone if ch.isdigit())
+        if not name or job is None or stage is None or not (email or digits):
+            messages.error(request, "Name, a job, a stage, and either an email or a phone number are required.")
+            return redirect(request.get_full_path())
+        if phone and len(digits) < 8:
+            messages.error(request, "The phone number needs real digits. “abc” is not a number.")
+            return redirect(request.get_full_path())
+        if email and Candidate.objects.filter(email__iexact=email, job=job).exists():
+            messages.error(request, "That email is already on this job.")
             return redirect(request.get_full_path())
         try:
-            experience = request.POST.get("experience_years") or "0"
-            experience = round(float(experience), 1)
+            experience = round(float(request.POST.get("experience_years") or "0"), 1)
         except ValueError:
-            experience = 0
+            messages.error(request, "Experience has to be a number from 0 to 50.")
+            return redirect(request.get_full_path())
+        if experience < 0 or experience > 50:
+            messages.error(request, "Experience has to be between 0 and 50 years.")
+            return redirect(request.get_full_path())
         try:
             notice = int(request.POST.get("notice_days") or 30)
         except ValueError:
-            notice = 30
+            messages.error(request, "Notice period has to be a whole number of days.")
+            return redirect(request.get_full_path())
+        if notice < 0 or notice > 180:
+            messages.error(request, "Notice period has to be between 0 and 180 days.")
+            return redirect(request.get_full_path())
         Candidate.objects.create(
             job=job,
             stage=stage,
             full_name=name[:120],
             email=email[:254],
-            phone=(request.POST.get("phone") or "")[:20],
+            phone=phone[:20],
             source=(request.POST.get("source") or "Other")[:60],
             current_company=(request.POST.get("current_company") or "")[:120],
             experience_years=experience,
-            notice_days=max(notice, 0),
+            notice_days=notice,
+            resume=request.FILES.get("resume"),
         )
         messages.success(request, f"{name} added to {job.title}.")
         return redirect("hiring:candidates")
@@ -153,6 +169,7 @@ def candidate_new(request):
         "submit_label": "Add candidate",
         "cancel_href": reverse("hiring:candidates"),
         "manual": True,
+        "multipart": True,
         "fields": [
             {"name": "job", "label": "Job", "value": chosen_job, "options": [(job.pk, job.title) for job in jobs]},
             {"name": "full_name", "label": "Name"},
@@ -163,6 +180,7 @@ def candidate_new(request):
             {"name": "experience_years", "label": "Experience in years", "type": "number", "value": "0"},
             {"name": "notice_days", "label": "Notice period in days", "type": "number", "value": "30"},
             {"name": "stage", "label": "Stage", "value": sourced.pk if sourced else "", "options": [(stage.pk, stage.name) for stage in stages]},
+            {"name": "resume", "label": "Resume", "type": "file"},
         ],
     })
 
