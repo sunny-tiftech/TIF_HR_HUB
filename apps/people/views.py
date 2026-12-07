@@ -443,3 +443,21 @@ def upload_document(request, code):
         )
         messages.success(request, "Document filed.")
     return redirect(f"{reverse('people:employee', args=[code])}?tab=documents")
+
+
+@login_required
+def save_uan(request, code):
+    employee = get_object_or_404(Employee, employee_code=code)
+    me = current_employee(request.user)
+    if not has_perm(request.user, "people.manage") and not (me and me.pk == employee.pk):
+        raise PermissionDenied("You can update only your own UAN.")
+    if request.method == "POST":
+        raw = "".join(ch for ch in (request.POST.get("uan") or "") if ch.isdigit())
+        if raw and len(raw) != 12:
+            messages.error(request, "UAN is a 12-digit number.")
+        else:
+            personal, _ = EmployeePersonal.objects.get_or_create(employee=employee)
+            personal.uan = raw
+            personal.save(update_fields=["uan"])
+            messages.success(request, "UAN saved. It prints on the payslip.")
+    return redirect(f"{reverse('people:employee', args=[code])}?tab=information")

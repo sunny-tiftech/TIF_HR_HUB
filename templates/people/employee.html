@@ -78,6 +78,14 @@
   <div><span>Personal email</span><strong>{{ employee.personal_email|default:"—" }}</strong></div>
   {% if personal %}<div><span>UAN</span><strong>{{ personal.uan|default:"—" }}</strong></div>{% endif %}
 </section>
+{% if can_upload_doc %}
+<form class="form-card" method="post" action="{% url 'people:save_uan' employee.employee_code %}">
+  {% csrf_token %}
+  <h2>Provident fund UAN</h2>
+  <label>12-digit UAN <input class="input" name="uan" value="{% if personal %}{{ personal.uan }}{% endif %}" inputmode="numeric" maxlength="12"></label>
+  <button class="btn" type="submit">Save UAN</button>
+</form>
+{% endif %}
 {% if addresses %}
 <h2 class="profile-sub">Addresses</h2>
 <section class="profile-facts">{% for address in addresses %}<div><span>{{ address.get_kind_display }}</span><strong>{{ address.line1 }}</strong><small>{{ address.city }}, {{ address.state }}</small></div>{% endfor %}</section>
