@@ -187,7 +187,7 @@ def festivals(request):
     year = int(request.GET.get("year") or timezone.localdate().year)
     calendar = HolidayCalendar.objects.filter(year=year).order_by("name").first()
     if calendar is None:
-        calendar = HolidayCalendar.objects.create(name=f"Festival leave {year}", year=year)
+        calendar = HolidayCalendar.objects.create(name=f"Holidays {year}", year=year)
     if request.method == "POST":
         name = (request.POST.get("name") or "").strip()
         raw = request.POST.get("holiday_date") or ""
@@ -205,12 +205,12 @@ def festivals(request):
     holidays = calendar.holidays.order_by("holiday_date")
     years = list(range(timezone.localdate().year - 1, timezone.localdate().year + 3))
     return render(request, "portal/settings_festivals.html", {
-        "page_title": "Festival leave",
+        "page_title": "Holidays list",
         "calendar": calendar,
         "holidays": holidays,
         "year": year,
         "years": years,
-        "crumbs": ["Settings", "Festival leave"],
+        "crumbs": ["Settings", "Holidays list"],
     })
 
 

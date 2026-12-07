@@ -283,7 +283,7 @@ NAV = [
             {"label": "Roles & permissions", "url": "settings:roles"},
             {"label": "Users", "url": "settings:users"},
             {"label": "Leave", "url": "settings:leave"},
-            {"label": "Festival leave", "url": "settings:festivals"},
+            {"label": "Holidays list", "url": "settings:festivals"},
             {"label": "Email templates", "url": "settings:emails"},
             {"label": "Document types", "url": "settings:documents"},
             {"label": "Attendance", "url": "settings:attendance"},

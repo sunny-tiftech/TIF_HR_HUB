@@ -233,7 +233,8 @@ h1, .serif { font-weight: 650; letter-spacing: -0.02em; }
 .table-actions .pay-year { margin-right: auto; }
 .filters label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
 .table-wrap { overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
-.card + .table-wrap, .table-wrap + .table-wrap { margin-top: 16px; }
+.card + .table-wrap, .table-wrap + .table-wrap,
+.table-wrap + .form-card, .form-card + .table-wrap, .form-card + .form-card { margin-top: 18px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
