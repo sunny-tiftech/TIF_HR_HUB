@@ -832,11 +832,12 @@ form.filter-row, form.range-form, form.decide { flex-direction: row; align-items
 
 .keka { display: flex; flex-direction: column; gap: 0; }
 .keka-hero { background: #fff; border: 1px solid #e6ebf1; border-radius: 16px 16px 0 0; overflow: hidden; }
-.keka-banner { height: 108px; background: linear-gradient(115deg, #1d4e89 0%, #3a6ea5 28%, #6e4b8a 62%, #24324a 100%); }
-.keka-id { display: flex; gap: 18px; align-items: flex-end; margin: -46px 28px 6px; }
-.keka-avatar { width: 84px; height: 84px; border-radius: 50%; background: #3ec6c1; color: #fff; display: grid; place-items: center; font-size: 28px; font-weight: 700; border: 4px solid #fff; }
-.keka-id h1 { margin: 0; font-size: 26px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.keka-id .role { margin: 2px 0 0; color: #667085; }
+.keka-banner { height: 92px; background: linear-gradient(115deg, #1d4e89 0%, #3a6ea5 28%, #6e4b8a 62%, #24324a 100%); }
+.keka-id { display: flex; gap: 16px; align-items: flex-start; margin: -48px 28px 10px; }
+.keka-avatar { width: 84px; height: 84px; border-radius: 50%; background: #3ec6c1; color: #fff; display: grid; place-items: center; font-size: 28px; font-weight: 700; border: 4px solid #fff; flex: none; }
+.keka-id > div { padding-top: 54px; min-width: 0; }
+.keka-id h1 { margin: 0; font-size: 26px; line-height: 1.2; color: #101828; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.keka-id .role { margin: 4px 0 0; color: #667085; }
 .presence { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #0f766e; background: #ccfbf1; border-radius: 999px; padding: 2px 8px; }
 .presence.in { color: #166534; background: #dcfce7; }
 .keka-meta, .keka-org { display: flex; flex-wrap: wrap; gap: 18px 32px; margin: 18px 28px 0; padding: 0; list-style: none; }
