@@ -372,7 +372,7 @@ def employee_detail(request, code):
     tabs, current = qtabs(
         request,
         "people:employee",
-        [("about", "About"), ("information", "Information"), ("job", "Job"), ("personal", "Personal"), ("documents", "Documents"), ("assets", "Assets"), ("attendance", "Attendance"), ("leave", "Leave"), ("salary", "Salary"), ("timeline", "Timeline")],
+        [("about", "About"), ("information", "Information"), ("job", "Job"), ("documents", "Documents"), ("assets", "Assets"), ("attendance", "Attendance"), ("leave", "Leave"), ("salary", "Salary"), ("timeline", "Timeline")],
         "about",
         args=[code],
     )
@@ -394,7 +394,15 @@ def employee_detail(request, code):
     if current == "documents":
         context["documents"] = employee.documents.select_related("document_type")
     elif current == "assets":
-        context["assignments"] = AssetAssignment.objects.filter(employee=employee).select_related("asset", "asset__category")
+        from apps.assets.models import AssetDamageCharge, AssetRequest
+
+        asset_tab = request.GET.get("asset") or "assigned"
+        if asset_tab not in {"assigned", "requests", "charges"}:
+            asset_tab = "assigned"
+        context["asset_tab"] = asset_tab
+        context["assignments"] = AssetAssignment.objects.filter(employee=employee, returned_on__isnull=True).select_related("asset", "asset__category", "asset__asset_type")
+        context["asset_requests"] = AssetRequest.objects.filter(employee=employee).select_related("category")
+        context["damage_charges"] = AssetDamageCharge.objects.filter(employee=employee).select_related("asset")
     elif current == "information":
         context["addresses"] = employee.addresses.all()
         context["banks"] = employee.bank_accounts.all()
@@ -461,3 +469,60 @@ def save_uan(request, code):
             personal.save(update_fields=["uan"])
             messages.success(request, "UAN saved. It prints on the payslip.")
     return redirect(f"{reverse('people:employee', args=[code])}?tab=information")
+
+
+@login_required
+def save_summary(request, code):
+    employee = get_object_or_404(Employee, employee_code=code)
+    me = current_employee(request.user)
+    if not has_perm(request.user, "people.manage") and not (me and me.pk == employee.pk):
+        raise PermissionDenied("You can update only your own summary.")
+    if request.method == "POST":
+        personal, _ = EmployeePersonal.objects.get_or_create(employee=employee)
+        personal.summary = (request.POST.get("summary") or "").strip()
+        personal.save(update_fields=["summary"])
+        messages.success(request, "About saved.")
+    return redirect(f"{reverse('people:employee', args=[code])}?tab=about")
+
+
+@login_required
+def acknowledge_asset(request, code, pk):
+    employee = get_object_or_404(Employee, employee_code=code)
+    me = current_employee(request.user)
+    if not has_perm(request.user, "people.manage") and not (me and me.pk == employee.pk):
+        raise PermissionDenied("You cannot acknowledge this asset.")
+    assignment = get_object_or_404(AssetAssignment, pk=pk, employee=employee, returned_on__isnull=True)
+    if request.method == "POST" and assignment.acknowledged_on is None:
+        assignment.acknowledged_on = timezone.localdate()
+        assignment.save(update_fields=["acknowledged_on", "updated_at"])
+        messages.success(request, f"{assignment.asset.name} acknowledged.")
+    return redirect(f"{reverse('people:employee', args=[code])}?tab=assets&asset=assigned")
+
+
+@login_required
+def add_damage_charge(request, code):
+    require(request, "people.manage")
+    from decimal import Decimal, InvalidOperation
+
+    from apps.assets.models import AssetDamageCharge
+
+    employee = get_object_or_404(Employee, employee_code=code)
+    if request.method == "POST":
+        assignment = get_object_or_404(AssetAssignment, pk=request.POST.get("assignment"), employee=employee)
+        try:
+            amount = Decimal(request.POST.get("amount") or "0")
+        except InvalidOperation:
+            amount = Decimal("0")
+        note = (request.POST.get("note") or "").strip()
+        if amount <= 0 or not note:
+            messages.error(request, "Enter an amount and what was damaged.")
+        else:
+            AssetDamageCharge.objects.create(
+                employee=employee,
+                asset=assignment.asset,
+                amount=amount,
+                note=note[:200],
+                charged_on=timezone.localdate(),
+            )
+            messages.success(request, "Damage charge recorded.")
+    return redirect(f"{reverse('people:employee', args=[code])}?tab=assets&asset=charges")

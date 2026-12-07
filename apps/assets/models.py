@@ -112,6 +112,17 @@ class AssetAssignment(TimeStamped):
     notes = models.CharField(max_length=200, blank=True)
 
 
+class AssetDamageCharge(TimeStamped):
+    employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="asset_damage_charges")
+    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="damage_charges")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    note = models.CharField(max_length=200)
+    charged_on = models.DateField()
+
+    class Meta:
+        ordering = ["-charged_on"]
+
+
 class AssetRequest(TimeStamped):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

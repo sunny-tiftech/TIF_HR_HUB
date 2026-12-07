@@ -14,7 +14,20 @@
   </div>
 </header>
 
-{% if current == "about" or current == "job" %}
+{% if current == "about" %}
+<section class="card">
+  <h2>Professional summary</h2>
+  {% if personal and personal.summary %}<p>{{ personal.summary }}</p>{% else %}<p class="lede">No summary on file yet.</p>{% endif %}
+</section>
+{% if can_upload_doc %}
+<form class="form-card" method="post" action="{% url 'people:save_summary' employee.employee_code %}">
+  {% csrf_token %}
+  <label>About <textarea class="input" name="summary" rows="5">{% if personal %}{{ personal.summary }}{% endif %}</textarea></label>
+  <button class="btn" type="submit">Save about</button>
+</form>
+{% endif %}
+
+{% elif current == "job" %}
 <section class="profile-facts">
   <div><span>Business unit</span><strong>{{ employee.business_unit.name }}</strong></div>
   <div><span>Cost center</span><strong>{{ employee.cost_center.code }}</strong><small>{{ employee.cost_center.name }}</small></div>
@@ -72,11 +85,22 @@
 {% endif %}
 
 {% elif current == "information" %}
+<h2 class="profile-sub">Information</h2>
 <section class="profile-facts">
   <div><span>Work email</span><strong>{{ employee.work_email }}</strong></div>
   <div><span>Phone</span><strong>{{ employee.phone|default:"—" }}</strong></div>
   <div><span>Personal email</span><strong>{{ employee.personal_email|default:"—" }}</strong></div>
-  {% if personal %}<div><span>UAN</span><strong>{{ personal.uan|default:"—" }}</strong></div>{% endif %}
+  <div><span>Gender</span><strong>{{ employee.get_gender_display }}</strong></div>
+  <div><span>Date of birth</span><strong>{{ employee.date_of_birth|pretty_date }}</strong></div>
+  {% if personal %}
+    <div><span>Father's name</span><strong>{{ personal.father_name|default:"—" }}</strong></div>
+    <div><span>Blood group</span><strong>{{ personal.blood_group|default:"—" }}</strong></div>
+    <div><span>Marital status</span><strong>{{ personal.get_marital_status_display|default:"—" }}</strong></div>
+    <div><span>Nationality</span><strong>{{ personal.nationality|default:"—" }}</strong></div>
+    <div><span>PAN</span><strong>{{ personal.pan_number|default:"—" }}</strong></div>
+    <div><span>Aadhaar</span><strong>{% if personal.aadhaar_last4 %}•••• {{ personal.aadhaar_last4 }}{% else %}—{% endif %}</strong></div>
+    <div><span>UAN</span><strong>{{ personal.uan|default:"—" }}</strong></div>
+  {% endif %}
 </section>
 {% if can_upload_doc %}
 <form class="form-card" method="post" action="{% url 'people:save_uan' employee.employee_code %}">
@@ -100,16 +124,72 @@
 {% endif %}
 
 {% elif current == "assets" %}
+<nav class="att-subtabs" aria-label="Assets">
+  <a class="{% if asset_tab == 'assigned' %}on{% endif %}" href="?tab=assets&asset=assigned">Assigned assets</a>
+  <a class="{% if asset_tab == 'requests' %}on{% endif %}" href="?tab=assets&asset=requests">Asset requests</a>
+  <a class="{% if asset_tab == 'charges' %}on{% endif %}" href="?tab=assets&asset=charges">Asset damage charges</a>
+</nav>
+{% if asset_tab == "requests" %}
 <div class="table-wrap">
   <table>
-    <thead><tr><th>Tag</th><th>Asset</th><th>Category</th><th>Assigned</th><th>Returned</th></tr></thead>
+    <thead><tr><th>Category</th><th>Reason</th><th>Status</th></tr></thead>
     <tbody>
-      {% for row in assignments %}
-      <tr><td>{{ row.asset.tag }}</td><td>{{ row.asset.name }}</td><td>{{ row.asset.category.name }}</td><td>{{ row.assigned_on|pretty_date }}</td><td>{{ row.returned_on|pretty_date }}</td></tr>
-      {% empty %}<tr><td class="empty" colspan="5">No assets assigned.</td></tr>{% endfor %}
+      {% for row in asset_requests %}
+      <tr><td>{{ row.category.name }}</td><td>{{ row.reason }}</td><td>{{ row.get_status_display }}</td></tr>
+      {% empty %}<tr><td class="empty" colspan="3">No asset requests.</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
+{% elif asset_tab == "charges" %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Asset</th><th>Charged on</th><th>Amount</th><th>Note</th></tr></thead>
+    <tbody>
+      {% for row in damage_charges %}
+      <tr><td>{{ row.asset.name }}<small>{{ row.asset.tag }}</small></td><td>{{ row.charged_on|pretty_date }}</td><td>{{ row.amount }}</td><td>{{ row.note }}</td></tr>
+      {% empty %}<tr><td class="empty" colspan="4">No damage charges.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if "people.manage" in perm_codes and assignments %}
+<form class="form-card" method="post" action="{% url 'people:add_damage_charge' employee.employee_code %}">
+  {% csrf_token %}
+  <h2>Record a damage charge</h2>
+  <label>Asset
+    <select class="input" name="assignment">
+      {% for row in assignments %}<option value="{{ row.pk }}">{{ row.asset.name }} · {{ row.asset.tag }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Amount <input class="input" name="amount" type="number" min="1" step="0.01" required></label>
+  <label>What was damaged <input class="input" name="note" required></label>
+  <button class="btn" type="submit">Save charge</button>
+</form>
+{% endif %}
+{% else %}
+<p class="lede">Assets that are currently assigned.</p>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Asset type</th><th>Asset</th><th>Asset category</th><th>Assigned on</th><th>Acknowledgement status</th><th>Latest condition</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for row in assignments %}
+      <tr>
+        <td>{{ row.asset.asset_type.name|default:"—" }}</td>
+        <td>{{ row.asset.name }}<small>{{ row.asset.tag }}</small></td>
+        <td>{{ row.asset.category.name }}</td>
+        <td>{{ row.assigned_on|pretty_date }}</td>
+        <td>{% if row.acknowledged_on %}Acknowledged{% else %}Pending{% endif %}</td>
+        <td>{{ row.asset.get_condition_display }}</td>
+        <td>
+          {% if not row.acknowledged_on and can_upload_doc %}
+          <form method="post" action="{% url 'people:acknowledge_asset' employee.employee_code row.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-tiny" type="submit">Acknowledge</button></form>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% empty %}<tr><td class="empty" colspan="7">No assets assigned.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
 
 {% elif current == "documents" %}
 <div class="table-wrap">
