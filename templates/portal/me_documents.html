@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% load hrms %}
 {% block content %}
-<div class="page-head"><div><div class="crumbs">Me / Documents</div><h1>My documents</h1></div></div>
+{% if employee %}
+<section class="keka">
+  {% include "includes/profile_bar.html" %}
+</section>
+{% endif %}
+<h2 class="docs-title">My documents</h2>
 <div class="doc-workspace">
   <aside class="doc-side">
     <form method="get">

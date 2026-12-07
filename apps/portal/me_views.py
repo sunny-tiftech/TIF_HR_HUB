@@ -813,8 +813,9 @@ def documents(request):
         pending = [item for item in pending if query in item.name.lower() or query in item.folder.lower()]
     selected = next((item for item in folders if item["name"] == folder), None)
     adding = DocumentType.objects.filter(code=request.GET.get("add") or "").first()
+    day_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
     return render(request, "portal/me_documents.html", {
-        "page_title": "My documents",
+        "page_title": employee.full_name if employee else "My documents",
         "documents": uploaded,
         "folders": folders,
         "pending": pending,
@@ -824,6 +825,8 @@ def documents(request):
         "query": request.GET.get("q") or "",
         "crumbs": ["Me", "Documents"],
         "employee": employee,
+        "section": "documents",
+        "in_today": bool(employee and AttendancePunch.objects.filter(employee=employee, punched_at__gte=day_start, direction="in").exists()),
     })
 
 

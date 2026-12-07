@@ -5,35 +5,7 @@
 <p>No employee profile is linked to this login.</p>
 {% else %}
 <section class="keka">
-  <header class="keka-hero">
-    <div class="keka-banner"></div>
-    <div class="keka-id">
-      <span class="keka-avatar">{{ employee.full_name|initials }}</span>
-      <div>
-        <h1>{{ employee.full_name }} {% if in_today %}<span class="presence in">In</span>{% else %}<span class="presence">Not in yet</span>{% endif %}</h1>
-        <p class="role">{{ employee.designation.name }}</p>
-      </div>
-    </div>
-    <ul class="keka-meta">
-      <li>{{ employee.work_email }}</li>
-      <li>{{ employee.phone|default:"No phone" }}</li>
-      <li>{{ employee.location.city }}</li>
-      <li>{{ employee.employee_code }}</li>
-    </ul>
-    <dl class="keka-org">
-      <div><dt>Business unit</dt><dd>{{ employee.business_unit.name }}</dd></div>
-      <div><dt>Department</dt><dd>{{ employee.department.name }}</dd></div>
-      <div><dt>Reporting manager</dt><dd>{% if employee.manager %}<span class="mini" style="background: {{ employee.manager.full_name|avatar_color }}">{{ employee.manager.full_name|initials }}</span> {{ employee.manager.full_name }}{% else %}—{% endif %}</dd></div>
-    </dl>
-  </header>
-
-  <nav class="keka-tabs" aria-label="Profile">
-    <a class="{% if section == 'about' %}on{% endif %}" href="{% url 'me:profile' %}?tab=about&view=summary">About</a>
-    <a class="{% if section == 'profile' %}on{% endif %}" href="{% url 'me:profile' %}?tab=profile">Profile</a>
-    <a class="{% if section == 'job' %}on{% endif %}" href="{% url 'me:profile' %}?tab=job">Job</a>
-    <a href="{% url 'me:documents' %}">Documents</a>
-    <a href="{% url 'people:employee' employee.employee_code %}?tab=assets">Assets</a>
-  </nav>
+  {% include "includes/profile_bar.html" %}
 
   {% if section == "about" %}
   <nav class="keka-sub" aria-label="About">
