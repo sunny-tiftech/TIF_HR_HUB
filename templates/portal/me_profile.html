@@ -1,39 +1,352 @@
 {% extends "base.html" %}
 {% load hrms %}
 {% block content %}
-{% include "includes/page_head.html" %}
-{% if not employee %}<p>No employee profile is linked to this login.</p>{% elif current == "about" %}
-  <form class="form-card" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn" type="submit">Save</button></form>
-  <p class="muted">Work email {{ employee.work_email }} · code {{ employee.employee_code }}</p>
-  <form class="form-card" method="post">
+{% if not employee %}
+<p>No employee profile is linked to this login.</p>
+{% else %}
+<section class="keka">
+  <header class="keka-hero">
+    <div class="keka-banner"></div>
+    <div class="keka-id">
+      <span class="keka-avatar">{{ employee.full_name|initials }}</span>
+      <div>
+        <h1>{{ employee.full_name }} {% if in_today %}<span class="presence in">In</span>{% else %}<span class="presence">Not in yet</span>{% endif %}</h1>
+        <p class="role">{{ employee.designation.name }}</p>
+      </div>
+    </div>
+    <ul class="keka-meta">
+      <li>{{ employee.work_email }}</li>
+      <li>{{ employee.phone|default:"No phone" }}</li>
+      <li>{{ employee.location.city }}</li>
+      <li>{{ employee.employee_code }}</li>
+    </ul>
+    <dl class="keka-org">
+      <div><dt>Business unit</dt><dd>{{ employee.business_unit.name }}</dd></div>
+      <div><dt>Department</dt><dd>{{ employee.department.name }}</dd></div>
+      <div><dt>Reporting manager</dt><dd>{% if employee.manager %}<span class="mini" style="background: {{ employee.manager.full_name|avatar_color }}">{{ employee.manager.full_name|initials }}</span> {{ employee.manager.full_name }}{% else %}—{% endif %}</dd></div>
+    </dl>
+  </header>
+
+  <nav class="keka-tabs" aria-label="Profile">
+    <a class="{% if section == 'about' %}on{% endif %}" href="{% url 'me:profile' %}?tab=about&view=summary">About</a>
+    <a class="{% if section == 'profile' %}on{% endif %}" href="{% url 'me:profile' %}?tab=profile">Profile</a>
+    <a class="{% if section == 'job' %}on{% endif %}" href="{% url 'me:profile' %}?tab=job">Job</a>
+    <a href="{% url 'me:documents' %}">Documents</a>
+    <a href="{% url 'people:employee' employee.employee_code %}?tab=assets">Assets</a>
+  </nav>
+
+  {% if section == "about" %}
+  <nav class="keka-sub" aria-label="About">
+    <a class="{% if about_view == 'summary' %}on{% endif %}" href="?tab=about&view=summary">Summary</a>
+    <a class="{% if about_view == 'timeline' %}on{% endif %}" href="?tab=about&view=timeline">Timeline</a>
+    <a class="{% if about_view == 'wall' %}on{% endif %}" href="?tab=about&view=wall">Wall Activity</a>
+  </nav>
+
+  {% if about_view == "timeline" %}
+  <article class="keka-card timeline-card">
+    <h2>Timeline</h2>
+    {% for group in timeline %}
+    <p class="year-pill">{{ group.year }}</p>
+    <ol class="timeline">
+      {% for item in group.items %}
+      <li class="kind-{{ item.kind }}">
+        <strong>{{ item.title }}</strong>
+        <span>{{ item.date|pretty_date }}</span>
+        {% if item.detail %}<em>{{ item.detail }}</em>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% empty %}
+    <p class="muted">No timeline events yet.</p>
+    {% endfor %}
+  </article>
+
+  {% elif about_view == "wall" %}
+  <article class="keka-card wall-card">
+    {% for post in wall %}
+    <article class="wall-post"><strong>You</strong><p>{{ post.body }}</p><small>{{ post.created_at|pretty_date }}</small></article>
+    {% empty %}
+    <div class="empty-art">
+      <svg viewBox="0 0 280 140" aria-hidden="true">
+        <rect x="70" y="70" width="50" height="40" fill="#e8eef5"/><rect x="130" y="55" width="70" height="55" fill="#f4f7fb"/><rect x="190" y="78" width="36" height="32" fill="#e8eef5"/>
+        <circle cx="92" cy="48" r="16" fill="#5ec8c5"/><circle cx="150" cy="34" r="22" fill="#7fd3cf"/><circle cx="206" cy="52" r="14" fill="#5ec8c5"/>
+        <rect x="118" y="96" width="28" height="6" rx="2" fill="#c5d0dc"/>
+      </svg>
+      <strong>No Activity Found</strong>
+      <p>Content created by you from the Wall can be shown here.</p>
+    </div>
+    {% endfor %}
+  </article>
+
+  {% else %}
+  <div class="keka-grid">
+    <article class="keka-card">
+      <h2>About</h2>
+      {% for code, label in prompts %}
+      <div class="prompt">
+        {% if code != "about" %}<h3>{{ label }}</h3>{% endif %}
+        {% if answers|get_item:code %}
+        <p>{{ answers|get_item:code }}</p>
+        <button class="linkish" type="button" onclick="document.getElementById('welcome-{{ code }}').showModal()">Edit response</button>
+        {% else %}
+        <button class="outline" type="button" onclick="document.getElementById('welcome-{{ code }}').showModal()">Add your response</button>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </article>
+    <article class="keka-card competency">
+      {% if skills or skill_names %}
+      <h2>Competencies</h2>
+      <ul class="skill-checks">
+        {% for row in skills %}<li>{{ row.skill.name }}</li>{% endfor %}
+        {% for name in skill_names %}<li>{{ name }}</li>{% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty-art">
+        <svg viewBox="0 0 80 70" aria-hidden="true"><circle cx="40" cy="28" r="16" fill="#d9e2ec"/><path d="M28 26c2 3 6 3 8 0M44 26c2 3 6 3 8 0" stroke="#8aa0b4" fill="none"/><path d="M34 36c4 3 8 3 12 0" stroke="#8aa0b4" fill="none"/><rect x="18" y="50" width="44" height="10" rx="5" fill="#eef3f8"/></svg>
+        <strong>No competencies added yet :(</strong>
+        <p>Showcase your competencies to your colleagues!</p>
+      </div>
+      {% endif %}
+    </article>
+    <article class="keka-card">
+      <h2>Primary Details</h2>
+      <div class="pairs">
+        <div><span>First name</span><strong>{{ employee.first_name }}</strong></div>
+        <div><span>Last name</span><strong>{{ employee.last_name }}</strong></div>
+        <div><span>Gender</span><strong>{{ employee.get_gender_display }}</strong></div>
+        <div><span>Date of birth</span><strong>{{ employee.date_of_birth|pretty_date }}</strong></div>
+        <div><span>Marital status</span><strong>{% if personal and personal.marital_status %}{{ personal.get_marital_status_display }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Physically handicapped</span><strong>{% if personal and personal.physically_handicapped %}Yes{% else %}No{% endif %}</strong></div>
+        <div><span>Nationality</span><strong>{% if personal %}{{ personal.nationality|default:"Indian" }}{% else %}Indian{% endif %}</strong></div>
+      </div>
+    </article>
+    <article class="keka-card">
+      <h2>Reporting Team {% if report_count %}<small>({{ report_count }})</small>{% endif %}</h2>
+      {% if reports %}
+      <ul class="team-list">
+        {% for person in reports %}
+        <li>
+          <span class="mini" style="background: {{ person.full_name|avatar_color }}">{{ person.full_name|initials }}</span>
+          <span><strong>{{ person.full_name }}</strong><small>{{ person.designation.name }}</small></span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No one reports to you.</p>
+      {% endif %}
+    </article>
+  </div>
+  {% endif %}
+
+  {% elif section == "profile" %}
+  <div class="complete-bar">
+    <div>
+      <strong>Incomplete profile</strong>
+      <span class="meter"><i style="width: {{ complete_percent }}%"></i></span>
+      <b>{{ complete_percent }}%</b>
+    </div>
+    <p>All fields marked in red color below are mandatory</p>
+  </div>
+  <div class="keka-grid">
+    <article class="keka-card">
+      <div class="card-head"><h2>Primary Details {% if primary_incomplete %}<span class="tag-bad">Incomplete</span>{% endif %}</h2><button class="linkish" type="button" onclick="document.getElementById('edit-primary').showModal()">Edit</button></div>
+      <div class="pairs">
+        <div><span>First name</span><strong>{{ employee.first_name }}</strong></div>
+        <div><span>Middle name</span><strong>{% if employee.middle_name %}{{ employee.middle_name }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Last name</span><strong>{{ employee.last_name }}</strong></div>
+        <div><span>Display name</span><strong>{{ employee.full_name }}</strong></div>
+        <div><span>Gender</span><strong>{{ employee.get_gender_display }}</strong></div>
+        <div><span>Date of birth</span><strong>{{ employee.date_of_birth|pretty_date }}</strong></div>
+        <div><span>Marital status</span><strong>{% if personal and personal.marital_status %}{{ personal.get_marital_status_display }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Blood group</span><strong>{% if personal and personal.blood_group %}{{ personal.blood_group }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Physically handicapped</span><strong>{% if personal and personal.physically_handicapped %}Yes{% else %}No{% endif %}</strong></div>
+        <div><span>Nationality</span><strong>{% if personal %}{{ personal.nationality|default:"Indian" }}{% else %}Indian{% endif %}</strong></div>
+      </div>
+    </article>
+    <article class="keka-card">
+      <div class="card-head"><h2>Contact Details</h2><button class="linkish" type="button" onclick="document.getElementById('edit-contact').showModal()">Edit</button></div>
+      <div class="pairs">
+        <div><span>Work email</span><strong>{{ employee.work_email }}</strong></div>
+        <div><span>Personal email</span><strong>{% if employee.personal_email %}{{ employee.personal_email }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Mobile number</span><strong>{% if employee.phone %}{{ employee.phone }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Work number</span><strong><em class="missing">-Not Set-</em></strong></div>
+        <div><span>Residence number</span><strong><em class="missing">-Not Set-</em></strong></div>
+      </div>
+    </article>
+    <article class="keka-card">
+      <div class="card-head"><h2>Addresses</h2><button class="linkish" type="button" onclick="document.getElementById('edit-address').showModal()">Edit</button></div>
+      <div class="pairs">
+        <div><span>Current address</span><strong>{% if current_address %}{{ current_address.line1 }}{% if current_address.line2 %}, {{ current_address.line2 }}{% endif %}, {{ current_address.city }}, {{ current_address.state }} {{ current_address.postal_code }}{% else %}—{% endif %}</strong></div>
+        <div><span>Permanent address</span><strong>{% if permanent_address %}{{ permanent_address.line1 }}{% if permanent_address.line2 %}, {{ permanent_address.line2 }}{% endif %}, {{ permanent_address.city }}, {{ permanent_address.state }} {{ permanent_address.postal_code }}{% else %}—{% endif %}</strong></div>
+      </div>
+    </article>
+    <article class="keka-card">
+      <div class="card-head"><h2>Relations</h2><button class="linkish" type="button" onclick="document.getElementById('edit-relation').showModal()">Edit</button></div>
+      {% if contacts %}
+      <ul class="plain-list">{% for contact in contacts %}<li><strong>{{ contact.name }}</strong><small>{{ contact.relation }} · {{ contact.phone }}</small></li>{% endfor %}</ul>
+      {% else %}<p class="muted">No data available.</p>{% endif %}
+    </article>
+    <article class="keka-card">
+      <div class="card-head"><h2>Experience</h2><button class="linkish" type="button" onclick="document.getElementById('edit-experience').showModal()">Edit</button></div>
+      {% if experience %}
+      <ul class="plain-list">{% for row in experience %}<li><strong>{{ row.title|default:"Role" }}</strong><small>{{ row.company }}{% if row.started_on %} · {{ row.started_on|pretty_date }}{% endif %}{% if row.ended_on %} – {{ row.ended_on|pretty_date }}{% endif %}</small></li>{% endfor %}</ul>
+      {% else %}<p class="muted">No data available.</p>{% endif %}
+    </article>
+    <article class="keka-card">
+      <div class="card-head"><h2>Education</h2><button class="linkish" type="button" onclick="document.getElementById('edit-education').showModal()">Edit</button></div>
+      {% if education %}
+      <ul class="plain-list">{% for edu in education %}<li><strong>{{ edu.degree }}</strong><small>{{ edu.university|default:edu.branch }}{% if edu.completed_on %} · {{ edu.completed_on|pretty_date }}{% endif %}</small></li>{% endfor %}</ul>
+      {% else %}<p class="muted">No data available.</p>{% endif %}
+    </article>
+    <article class="keka-card">
+      <div class="card-head"><h2>Professional Summary</h2><button class="linkish" type="button" onclick="document.getElementById('edit-summary').showModal()">Edit</button></div>
+      <div class="pairs"><div><span>Professional summary</span><strong>{% if personal and personal.summary %}{{ personal.summary }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div></div>
+    </article>
+    <article class="keka-card">
+      <h2>Identity Information</h2>
+      {% for group in identity_groups %}
+      <h3>{{ group.title }}</h3>
+      {% for doc in group.documents %}
+      <div class="id-doc">
+        <strong>{{ doc.document_type.name }} {% if doc.identifier %}<span class="tag-ok">Verified</span>{% endif %}</strong>
+        {% if doc.file %}<a href="{{ doc.file.url }}">1 file(s)</a>{% endif %}
+        <div class="pairs">
+          <div><span>{{ doc.document_type.name }} number</span><strong>{{ doc.identifier|default:"—" }}</strong></div>
+          <div><span>Name</span><strong>{{ employee.full_name|upper }}</strong></div>
+          <div><span>Date of birth</span><strong>{{ employee.date_of_birth|pretty_date }}</strong></div>
+          <div><span>Parent's name</span><strong>{% if personal and personal.father_name %}{{ personal.father_name }}{% else %}—{% endif %}</strong></div>
+        </div>
+      </div>
+      {% empty %}
+      {% if group.title == "Payroll" and personal and personal.pan_number %}
+      <div class="id-doc">
+        <strong>PAN Card <span class="tag-ok">Verified</span></strong>
+        <div class="pairs">
+          <div><span>Permanent account number (PAN)</span><strong>{{ personal.pan_number }}</strong></div>
+          <div><span>Name</span><strong>{{ employee.full_name|upper }}</strong></div>
+          <div><span>Date of birth</span><strong>{{ employee.date_of_birth|pretty_date }}</strong></div>
+          <div><span>Parent's name</span><strong>{{ personal.father_name|default:"—" }}</strong></div>
+        </div>
+      </div>
+      {% else %}
+      <p><button class="outline" type="button" onclick="location.href='{% url 'me:documents' %}'">+ Add details</button></p>
+      {% endif %}
+      {% endfor %}
+      {% endfor %}
+      {% if banks %}
+      <h3>Bank</h3>
+      <ul class="plain-list">{% for bank in banks %}<li><strong>{{ bank.bank_name }}</strong><small>{{ bank.account_number }} · {{ bank.ifsc }}</small></li>{% endfor %}</ul>
+      {% endif %}
+    </article>
+  </div>
+
+  {% else %}
+  <div class="keka-grid">
+    <article class="keka-card">
+      <h2>Job Details</h2>
+      <div class="pairs">
+        <div><span>Employee number</span><strong>{{ employee.employee_code }}</strong></div>
+        <div><span>Date of joining</span><strong>{{ employee.date_of_joining|pretty_date }}</strong></div>
+        <div><span>Job title - primary</span><strong>{{ employee.designation.name }}</strong></div>
+        <div><span>Job title - secondary</span><strong><em class="missing">-Not Set-</em></strong></div>
+        <div><span>In probation?</span><strong>{% if employee.employment_status == "probation" %}Yes{% else %}No{% endif %}{% if employee.probation_end %} {{ employee.date_of_joining|pretty_date }} - {{ employee.probation_end|pretty_date }}{% endif %}</strong></div>
+        <div><span>Notice period</span><strong>{{ notice_label }}</strong></div>
+        <div><span>Worker type</span><strong>{% if employee.employment_type == "full_time" %}Permanent{% else %}{{ employee.get_employment_type_display }}{% endif %}</strong></div>
+        <div><span>Type</span><strong>{{ employee.get_employment_type_display }}</strong></div>
+        <div><span>Contract status</span><strong>{% if employee.employment_type == "contract" %}Contract{% else %}Not Applicable{% endif %}</strong></div>
+        <div><span>Pay band</span><strong>{% if employee.designation.band %}{{ employee.designation.band }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Pay grade</span><strong><em class="missing">-Not Set-</em></strong></div>
+      </div>
+    </article>
+    <article class="keka-card">
+      <h2>Organization</h2>
+      <div class="pairs">
+        <div><span>Business unit</span><strong>{{ employee.business_unit.name }}</strong></div>
+        <div><span>Department</span><strong>{{ employee.department.name }}</strong></div>
+        <div><span>Location</span><strong>{{ employee.location.city }}</strong></div>
+        <div><span>Cost center</span><strong>{{ employee.cost_center.name }}</strong></div>
+        <div><span>Pay schedule</span><strong><em class="missing">-Not Set-</em></strong></div>
+        <div><span>Legal entity</span><strong>{% if company %}{{ company.name }}{% else %}{{ employee.business_unit.name }}{% endif %}</strong></div>
+        <div><span>Dotted line manager</span><strong><em class="missing">-Not Set-</em></strong></div>
+        <div><span>Reports to</span><strong>{% if employee.manager %}<span class="mini" style="background: {{ employee.manager.full_name|avatar_color }}">{{ employee.manager.full_name|initials }}</span> {{ employee.manager.full_name }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Manager of manager</span><strong>{% if manager_manager %}{{ manager_manager.full_name }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Direct reports</span><strong>{{ report_count }} Employee{{ report_count|pluralize }}</strong></div>
+      </div>
+    </article>
+    <article class="keka-card">
+      <h2>Employee Time</h2>
+      <div class="pairs">
+        <div><span>Shift</span><strong>{% if assignment %}{{ assignment.shift.name }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Weekly off policy</span><strong>{% if assignment %}{{ assignment.weekly_off.name }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Leave plan</span><strong>{% if leave_plan %}{{ leave_plan }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Holiday calendar</span><strong>{% if holiday_calendar %}{{ holiday_calendar.name }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Attendance number</span><strong><em class="missing">-Not Set-</em></strong></div>
+        <div><span>Disable attendance tracking</span><strong>Off</strong></div>
+        <div><span>Attendance time tracking policy</span><strong>General Capture Scheme</strong></div>
+        <div><span>Attendance penalisation policy</span><strong>{% if employee.penalization_policy %}{{ employee.penalization_policy.name }}{% else %}General Tracking Scheme{% endif %}</strong></div>
+        <div><span>Shift weekly off rule</span><strong><em class="missing">-Not Set-</em></strong></div>
+        <div><span>Shift allowance policy</span><strong><em class="missing">-Not Set-</em></strong></div>
+        <div><span>Overtime</span><strong>{% if overtime_policy %}{{ overtime_policy.name }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+      </div>
+    </article>
+    <article class="keka-card">
+      <h2>Other</h2>
+      <div class="pairs">
+        <div><span>Expense policy</span><strong>{% if expense_policy %}{{ expense_policy }}{% else %}<em class="missing">-Not Set-</em>{% endif %}</strong></div>
+        <div><span>Loan policy</span><strong><em class="missing">-Not Set-</em></strong></div>
+        <div><span>Air ticket policy</span><strong><em class="missing">-Not Set-</em></strong></div>
+      </div>
+    </article>
+  </div>
+  {% endif %}
+</section>
+
+{% if section == "about" %}
+{% for code, label in prompts %}
+<dialog id="welcome-{{ code }}" class="sheet-dialog">
+  <form method="post">
     {% csrf_token %}
-    <input type="hidden" name="op" value="change">
-    <h2>Request a profile change</h2>
-    <p class="muted">Your manager approves this before it updates your profile.</p>
-    <label>Field
-      <select class="input" name="field">
-        <option value="phone">Mobile number</option>
-        <option value="personal_email">Personal email</option>
-        <option value="gender">Gender</option>
-        <option value="blood_group">Blood group</option>
-        <option value="marital_status">Marital status</option>
-        <option value="father_name">Father's name</option>
-      </select>
-    </label>
-    <label>New value <input class="input" name="new_value" required placeholder="For gender: female, male. For marital status: single, married"></label>
-    <button class="btn" type="submit">Send for approval</button>
+    <input type="hidden" name="op" value="welcome">
+    <input type="hidden" name="code" value="{{ code }}">
+    <input type="hidden" name="view" value="summary">
+    <div class="about-head"><h2>{{ label }}</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
+    <label>Your response <textarea class="input" name="body" rows="4">{{ answers|get_item:code }}</textarea></label>
+    <button class="btn" type="submit">Save response</button>
   </form>
-{% elif current == "job" %}
-  <ul class="list">
-    <li>Title · {{ employee.designation.name }}</li>
-    <li>Department · {{ employee.department.name }}</li>
-    <li>Location · {{ employee.location.name }}</li>
-    <li>Manager · {{ employee.manager.full_name|default:"—" }}</li>
-    <li>Joined · {{ employee.date_of_joining|pretty_date }}</li>
-    <li>Status · {{ employee.get_employment_status_display }}</li>
-  </ul>
-{% elif current == "personal" %}
-  <form class="form-card" method="post">{% csrf_token %}
+</dialog>
+{% endfor %}
+{% endif %}
+
+{% if section == "profile" %}
+<dialog id="edit-primary" class="sheet-dialog">
+  <form method="post">{% csrf_token %}<input type="hidden" name="op" value="primary">
+    <div class="about-head"><h2>Primary details</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
+    <label>First name <input class="input" name="first_name" value="{{ employee.first_name }}" required></label>
+    <label>Middle name <input class="input" name="middle_name" value="{{ employee.middle_name }}"></label>
+    <label>Last name <input class="input" name="last_name" value="{{ employee.last_name }}" required></label>
+    <label>Gender <select class="input" name="gender">{% for value, label in employee.Gender.choices %}<option value="{{ value }}" {% if employee.gender == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Date of birth <input class="input" type="date" name="date_of_birth" value="{% if employee.date_of_birth %}{{ employee.date_of_birth|date:'Y-m-d' }}{% endif %}"></label>
+    <label>Marital status <select class="input" name="marital_status"><option value="">Not set</option><option value="single" {% if personal and personal.marital_status == "single" %}selected{% endif %}>Single</option><option value="married" {% if personal and personal.marital_status == "married" %}selected{% endif %}>Married</option><option value="other" {% if personal and personal.marital_status == "other" %}selected{% endif %}>Other</option></select></label>
+    <label>Blood group <input class="input" name="blood_group" value="{% if personal %}{{ personal.blood_group }}{% endif %}"></label>
+    <label>Physically handicapped <select class="input" name="physically_handicapped"><option value="no">No</option><option value="yes" {% if personal and personal.physically_handicapped %}selected{% endif %}>Yes</option></select></label>
+    <label>Nationality <input class="input" name="nationality" value="{% if personal %}{{ personal.nationality }}{% endif %}"></label>
+    <label>Father's name <input class="input" name="father_name" value="{% if personal %}{{ personal.father_name }}{% endif %}"></label>
+    <button class="btn" type="submit">Save</button>
+  </form>
+</dialog>
+<dialog id="edit-contact" class="sheet-dialog">
+  <form method="post">{% csrf_token %}<input type="hidden" name="op" value="contact">
+    <div class="about-head"><h2>Contact details</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
+    <label>Personal email <input class="input" type="email" name="personal_email" value="{{ employee.personal_email }}"></label>
+    <label>Mobile number <input class="input" name="phone" value="{{ employee.phone }}"></label>
+    <button class="btn" type="submit">Save</button>
+  </form>
+</dialog>
+<dialog id="edit-address" class="sheet-dialog">
+  <form method="post">{% csrf_token %}<input type="hidden" name="op" value="address">
+    <div class="about-head"><h2>Address</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
+    <label>Which address <select class="input" name="kind"><option value="current">Current</option><option value="permanent">Permanent</option></select></label>
     <label>Address line <input class="input" name="line1" required></label>
     <label>Line 2 <input class="input" name="line2"></label>
     <label>City <input class="input" name="city" required></label>
@@ -41,22 +354,43 @@
     <label>PIN <input class="input" name="postal_code" required></label>
     <button class="btn" type="submit">Save address</button>
   </form>
-  <ul class="list">{% for address in addresses %}<li>{{ address.get_kind_display }} · {{ address.line1 }}, {{ address.city }} {{ address.postal_code }}</li>{% endfor %}</ul>
-{% elif current == "bank" %}
-  <form class="form-card" method="post">{% csrf_token %}
-    <label>Bank <input class="input" name="bank_name" required></label>
-    <label>Account <input class="input" name="account_number" required></label>
-    <label>IFSC <input class="input" name="ifsc" required></label>
-    <button class="btn" type="submit">Add account</button>
-  </form>
-  <ul class="list">{% for bank in banks %}<li>{{ bank.bank_name }} · {{ bank.account_number }} · {{ bank.ifsc }}</li>{% endfor %}</ul>
-{% else %}
-  <form class="form-card" method="post">{% csrf_token %}
+</dialog>
+<dialog id="edit-relation" class="sheet-dialog">
+  <form method="post">{% csrf_token %}<input type="hidden" name="op" value="relation">
+    <div class="about-head"><h2>Add a relation</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
     <label>Name <input class="input" name="name" required></label>
     <label>Relation <input class="input" name="relation" required></label>
     <label>Phone <input class="input" name="phone" required></label>
-    <button class="btn" type="submit">Add contact</button>
+    <button class="btn" type="submit">Add</button>
   </form>
-  <ul class="list">{% for contact in contacts %}<li>{{ contact.name }} · {{ contact.relation }} · {{ contact.phone }}</li>{% endfor %}</ul>
+</dialog>
+<dialog id="edit-experience" class="sheet-dialog">
+  <form method="post">{% csrf_token %}<input type="hidden" name="op" value="experience">
+    <div class="about-head"><h2>Add experience</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
+    <label>Company <input class="input" name="company" required></label>
+    <label>Title <input class="input" name="title"></label>
+    <label>Started <input class="input" type="date" name="started_on"></label>
+    <label>Ended <input class="input" type="date" name="ended_on"></label>
+    <button class="btn" type="submit">Add</button>
+  </form>
+</dialog>
+<dialog id="edit-education" class="sheet-dialog">
+  <form method="post">{% csrf_token %}<input type="hidden" name="op" value="education">
+    <div class="about-head"><h2>Add education</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
+    <label>Degree <input class="input" name="degree" required></label>
+    <label>University / college <input class="input" name="university"></label>
+    <label>Branch <input class="input" name="branch"></label>
+    <label>Year of completion <input class="input" type="date" name="completed_on"></label>
+    <button class="btn" type="submit">Add</button>
+  </form>
+</dialog>
+<dialog id="edit-summary" class="sheet-dialog">
+  <form method="post">{% csrf_token %}<input type="hidden" name="op" value="summary">
+    <div class="about-head"><h2>Professional summary</h2><button class="text-action" type="button" onclick="this.closest('dialog').close()">Close</button></div>
+    <label>Summary <textarea class="input" name="summary" rows="5">{% if personal %}{{ personal.summary }}{% endif %}</textarea></label>
+    <button class="btn" type="submit">Save</button>
+  </form>
+</dialog>
+{% endif %}
 {% endif %}
 {% endblock %}

@@ -11,18 +11,27 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.attendance.models import AttendanceDay, PartialDayRequest, RegularizationRequest, RemoteWorkRequest, ShiftAssignment
+from apps.attendance.models import AttendanceDay, AttendancePunch, PartialDayRequest, RegularizationRequest, RemoteWorkRequest, ShiftAssignment
 from apps.attendance.services import assignment_on, punches_on
 from apps.core.access import current_employee, has_perm
-from apps.organization.models import Holiday
+from apps.engage.models import Post
+from apps.organization.models import Company, Holiday, HolidayCalendar, OvertimePolicy
 from apps.people.models import Employee
 from apps.core.money import dmy, inr
 from apps.core.present import plain, qtabs, render_module, status
 from apps.expenses.models import AdvanceRequest, ExpenseCategory, ExpenseClaim, ExpenseItem, ExpensePolicy, TravelRequest
 from apps.leave.models import LeaveBalance, LeaveRequest, LeaveType
-from apps.payroll.models import EmployeeSalary, Loan, Payslip
-from apps.people.forms import ProfileForm
-from apps.people.models import EmergencyContact, EmployeeAddress, EmployeeBank, EmployeePersonal, ProfileChangeRequest
+from apps.payroll.models import EmployeeSalary, Loan, Payslip, SalaryRevision
+from apps.people.models import (
+    EmergencyContact,
+    EmployeeAddress,
+    EmployeeBank,
+    EmployeeEducation,
+    EmployeeExperience,
+    EmployeePersonal,
+    ProfileChangeRequest,
+    WelcomeAnswer,
+)
 from apps.performance.models import AgendaTemplate, EmployeeSkill, Feedback, Goal, KeyResult, OneOnOne, PerformancePlan, Review, Skill
 from apps.psa.models import Project, Timesheet, TimesheetEntry
 
@@ -818,11 +827,80 @@ def documents(request):
     })
 
 
+def _profile_back(request, tab):
+    view = request.POST.get("view") or request.GET.get("view") or "summary"
+    if view not in {"summary", "timeline", "wall"}:
+        view = "summary"
+    return redirect(f"{reverse('me:profile')}?tab={tab}&view={view}")
+
+
+def _posted_date(value):
+    value = (value or "").strip()
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _ordinal(number):
+    if 10 <= number % 100 <= 20:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+    return f"{number}{suffix}"
+
+
+def _timeline(employee, today):
+    events = [(employee.date_of_joining, "joined", "Joined", employee.business_unit.name)]
+    if employee.probation_end:
+        if employee.probation_end <= today:
+            events.append((employee.probation_end, "done", "Probation Completed", ""))
+        events.append((employee.probation_end, "probation", "Probation End Date Changed", employee.probation_end.strftime("%d %b %Y")))
+    year = employee.date_of_joining.year + 1
+    while year <= today.year:
+        try:
+            anniversary = employee.date_of_joining.replace(year=year)
+        except ValueError:
+            anniversary = employee.date_of_joining.replace(year=year, day=28)
+        if anniversary <= today:
+            count = year - employee.date_of_joining.year
+            events.append((anniversary, "anniversary", "Work Anniversary", f"{_ordinal(count)} Work Anniversary"))
+        year += 1
+    for revision in SalaryRevision.objects.filter(employee=employee, status="released"):
+        events.append((revision.effective_from, "salary", "Salary Revised", ""))
+    grouped = {}
+    for when, kind, title, detail in events:
+        grouped.setdefault(when.year, []).append({"date": when, "kind": kind, "title": title, "detail": detail})
+    return [{"year": year, "items": sorted(grouped[year], key=lambda item: item["date"], reverse=True)} for year in sorted(grouped, reverse=True)]
+
+
+def _identity_groups(employee, personal):
+    groups = {"Photo ID": [], "Address Proof": [], "Payroll": []}
+    for document in employee.documents.select_related("document_type"):
+        folder = f"{document.document_type.folder} {document.document_type.name}".lower()
+        if "address" in folder:
+            key = "Address Proof"
+        elif any(word in folder for word in ("payroll", "finance", "uan", "bank", "salary")):
+            key = "Payroll"
+        else:
+            key = "Photo ID"
+        groups[key].append(document)
+    return [{"title": title, "documents": groups[title]} for title in ("Photo ID", "Address Proof", "Payroll")]
+
+
 @login_required
 def profile(request):
     employee = _need(request)
-    tabs, current = qtabs(request, "me:profile", [("about", "About"), ("job", "Job"), ("personal", "Personal"), ("bank", "Bank"), ("contacts", "Contacts")], "about")
-    form = ProfileForm(request.POST or None, instance=employee) if employee else None
+    section = request.GET.get("tab") or "about"
+    if section in {"personal", "bank", "contacts"}:
+        section = "profile"
+    if section not in {"about", "profile", "job"}:
+        section = "about"
+    about_view = request.GET.get("view") or "summary"
+    if about_view not in {"summary", "timeline", "wall"}:
+        about_view = "summary"
     if request.method == "POST" and employee and request.POST.get("op") == "change":
         field = request.POST.get("field") or ""
         new_value = (request.POST.get("new_value") or "").strip()[:200]
@@ -847,40 +925,155 @@ def profile(request):
                 old_value = str(getattr(personal, field, "") or "") if personal else ""
             ProfileChangeRequest.objects.create(employee=employee, field=field, old_value=old_value[:200], new_value=new_value)
             messages.success(request, "Change sent to your manager for approval.")
-        return redirect("me:profile")
-    if request.method == "POST" and employee and current == "about" and form and form.is_valid():
-        form.save()
-        messages.success(request, "Profile updated.")
-        return redirect("me:profile")
-    if request.method == "POST" and employee and current == "contacts":
-        EmergencyContact.objects.create(employee=employee, name=request.POST.get("name", ""), relation=request.POST.get("relation", ""), phone=request.POST.get("phone", ""))
-        messages.success(request, "Contact added.")
-        return redirect("/me/profile/?tab=contacts")
-    if request.method == "POST" and employee and current == "bank":
-        EmployeeBank.objects.create(employee=employee, bank_name=request.POST.get("bank_name", ""), account_number=request.POST.get("account_number", ""), ifsc=request.POST.get("ifsc", ""), is_primary=not employee.bank_accounts.filter(is_primary=True).exists())
-        messages.success(request, "Bank account added.")
-        return redirect("/me/profile/?tab=bank")
-    if request.method == "POST" and employee and current == "personal":
-        EmployeeAddress.objects.update_or_create(
-            employee=employee, kind="current",
-            defaults={
-                "line1": request.POST.get("line1", ""),
-                "line2": request.POST.get("line2", ""),
-                "city": request.POST.get("city", ""),
-                "state": request.POST.get("state", ""),
-                "postal_code": request.POST.get("postal_code", ""),
-            },
-        )
-        messages.success(request, "Address saved.")
-        return redirect("/me/profile/?tab=personal")
-    return render(request, "portal/me_profile.html", {
-        "page_title": "My profile",
-        "tabs": tabs,
-        "current": current,
-        "form": form,
+        return _profile_back(request, "profile")
+    if request.method == "POST" and employee:
+        op = request.POST.get("op") or ""
+        personal, _created = EmployeePersonal.objects.get_or_create(employee=employee)
+        if op == "welcome":
+            code = request.POST.get("code") or ""
+            body = (request.POST.get("body") or "").strip()
+            if code in WelcomeAnswer.Prompt.values and body:
+                WelcomeAnswer.objects.update_or_create(employee=employee, code=code, defaults={"body": body})
+                messages.success(request, "Response saved.")
+            else:
+                messages.error(request, "Write a response before saving.")
+            return _profile_back(request, "about")
+        if op == "summary":
+            personal.summary = (request.POST.get("summary") or "").strip()
+            personal.save(update_fields=["summary", "updated_at"])
+            messages.success(request, "Professional summary saved.")
+            return _profile_back(request, "profile")
+        if op == "primary":
+            employee.first_name = (request.POST.get("first_name") or employee.first_name).strip()[:80]
+            employee.middle_name = (request.POST.get("middle_name") or "").strip()[:80]
+            employee.last_name = (request.POST.get("last_name") or employee.last_name).strip()[:80]
+            gender = request.POST.get("gender") or employee.gender
+            if gender in Employee.Gender.values:
+                employee.gender = gender
+            employee.date_of_birth = _posted_date(request.POST.get("date_of_birth")) or employee.date_of_birth
+            employee.save(update_fields=["first_name", "middle_name", "last_name", "gender", "date_of_birth", "updated_at"])
+            marital = request.POST.get("marital_status") or ""
+            personal.marital_status = marital if marital in EmployeePersonal.Marital.values else ""
+            personal.blood_group = (request.POST.get("blood_group") or "").strip()[:8]
+            personal.nationality = (request.POST.get("nationality") or "Indian").strip()[:60]
+            personal.physically_handicapped = request.POST.get("physically_handicapped") == "yes"
+            personal.father_name = (request.POST.get("father_name") or personal.father_name).strip()[:120]
+            personal.save()
+            messages.success(request, "Primary details saved.")
+            return _profile_back(request, "profile")
+        if op == "contact":
+            employee.phone = (request.POST.get("phone") or "").strip()[:20]
+            employee.personal_email = (request.POST.get("personal_email") or "").strip()
+            employee.save(update_fields=["phone", "personal_email", "updated_at"])
+            messages.success(request, "Contact details saved.")
+            return _profile_back(request, "profile")
+        if op == "address":
+            kind = request.POST.get("kind") if request.POST.get("kind") in EmployeeAddress.Kind.values else "current"
+            line1 = (request.POST.get("line1") or "").strip()
+            city = (request.POST.get("city") or "").strip()
+            state = (request.POST.get("state") or "").strip()
+            pin = (request.POST.get("postal_code") or "").strip()
+            if line1 and city and state and pin:
+                EmployeeAddress.objects.update_or_create(
+                    employee=employee, kind=kind,
+                    defaults={"line1": line1, "line2": (request.POST.get("line2") or "").strip(), "city": city, "state": state, "postal_code": pin},
+                )
+                messages.success(request, "Address saved.")
+            else:
+                messages.error(request, "Address, city, state, and PIN are required.")
+            return _profile_back(request, "profile")
+        if op == "relation":
+            name = (request.POST.get("name") or "").strip()
+            relation = (request.POST.get("relation") or "").strip()
+            phone = (request.POST.get("phone") or "").strip()
+            if name and relation and phone:
+                EmergencyContact.objects.create(employee=employee, name=name, relation=relation, phone=phone)
+                messages.success(request, "Relation added.")
+            else:
+                messages.error(request, "Name, relation, and phone are required.")
+            return _profile_back(request, "profile")
+        if op == "education":
+            degree = (request.POST.get("degree") or "").strip()
+            if degree:
+                EmployeeEducation.objects.create(
+                    employee=employee,
+                    degree=degree,
+                    branch=(request.POST.get("branch") or "").strip(),
+                    university=(request.POST.get("university") or "").strip(),
+                    score=(request.POST.get("score") or "").strip(),
+                    started_on=_posted_date(request.POST.get("started_on")),
+                    completed_on=_posted_date(request.POST.get("completed_on")),
+                )
+                messages.success(request, "Education added.")
+            else:
+                messages.error(request, "Degree is required.")
+            return _profile_back(request, "profile")
+        if op == "experience":
+            company = (request.POST.get("company") or "").strip()
+            if company:
+                EmployeeExperience.objects.create(
+                    employee=employee,
+                    company=company,
+                    title=(request.POST.get("title") or "").strip(),
+                    started_on=_posted_date(request.POST.get("started_on")),
+                    ended_on=_posted_date(request.POST.get("ended_on")),
+                )
+                messages.success(request, "Experience added.")
+            else:
+                messages.error(request, "Company name is required.")
+            return _profile_back(request, "profile")
+    context = {
+        "page_title": employee.full_name if employee else "My profile",
         "employee": employee,
-        "crumbs": ["Me", "Profile"],
-        "addresses": employee.addresses.all() if employee else [],
-        "banks": employee.bank_accounts.all() if employee else [],
-        "contacts": employee.emergency_contacts.all() if employee else [],
+        "section": section,
+        "about_view": about_view,
+    }
+    if not employee:
+        return render(request, "portal/me_profile.html", context)
+    personal = EmployeePersonal.objects.filter(employee=employee).first()
+    today = timezone.localdate()
+    day_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    reports = list(employee.direct_reports.exclude(employment_status="exited").select_related("designation"))
+    assignment = ShiftAssignment.objects.filter(employee=employee).select_related("shift", "weekly_off").first()
+    calendar = HolidayCalendar.objects.filter(location=employee.location, year=today.year).first() or HolidayCalendar.objects.filter(year=today.year).first()
+    company = Company.objects.order_by("id").first()
+    answers = {row.code: row.body for row in employee.welcome_answers.all()}
+    current_address = employee.addresses.filter(kind="current").first()
+    permanent_address = employee.addresses.filter(kind="permanent").first()
+    filled = [
+        employee.first_name, employee.last_name, employee.gender, employee.date_of_birth,
+        personal and personal.marital_status, personal and personal.blood_group, personal and personal.nationality,
+        employee.phone, employee.work_email, employee.personal_email, current_address, permanent_address,
+        employee.education.exists(), personal and personal.summary, personal and personal.pan_number,
+    ]
+    notice_months = max(1, round((employee.notice_days or 30) / 30))
+    context.update({
+        "personal": personal,
+        "answers": answers,
+        "prompts": WelcomeAnswer.Prompt.choices,
+        "in_today": AttendancePunch.objects.filter(employee=employee, punched_at__gte=day_start, direction="in").exists(),
+        "reports": reports[:8],
+        "report_count": len(reports),
+        "skills": list(employee.skills.select_related("skill")),
+        "skill_names": [part.strip() for part in ((personal.skills if personal else "") or "").split(",") if part.strip()],
+        "timeline": _timeline(employee, today),
+        "wall": employee.posts.all()[:20],
+        "current_address": current_address,
+        "permanent_address": permanent_address,
+        "contacts": employee.emergency_contacts.all(),
+        "education": employee.education.all(),
+        "experience": employee.experience.all(),
+        "banks": employee.bank_accounts.all(),
+        "identity_groups": _identity_groups(employee, personal),
+        "complete_percent": round(100 * sum(bool(item) for item in filled) / len(filled)),
+        "primary_incomplete": not (personal and personal.marital_status and personal.blood_group and employee.middle_name),
+        "assignment": assignment,
+        "holiday_calendar": calendar,
+        "company": company,
+        "leave_plan": "General Leave Plan" if employee.leave_balances.exists() else "",
+        "expense_policy": "Reimbursement Policy" if ExpensePolicy.objects.exists() else "",
+        "overtime_policy": OvertimePolicy.objects.filter(is_default=True).first() or OvertimePolicy.objects.first(),
+        "notice_label": f"Default Notice Period ({notice_months} Months)" if employee.notice_days in {30, 60, 90} else f"{employee.notice_days} days",
+        "manager_manager": employee.manager.manager if employee.manager_id else None,
     })
+    return render(request, "portal/me_profile.html", context)

@@ -41,6 +41,7 @@ class Employee(TimeStamped):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="employee")
     employee_code = models.CharField(max_length=16, unique=True)
     first_name = models.CharField(max_length=80)
+    middle_name = models.CharField(max_length=80, blank=True)
     last_name = models.CharField(max_length=80)
     work_email = models.EmailField(unique=True)
     personal_email = models.EmailField(blank=True)
@@ -105,6 +106,17 @@ class EmployeeEducation(TimeStamped):
 
     class Meta:
         ordering = ["-completed_on", "-started_on"]
+
+
+class EmployeeExperience(TimeStamped):
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="experience")
+    company = models.CharField(max_length=160)
+    title = models.CharField(max_length=160, blank=True)
+    started_on = models.DateField(null=True, blank=True)
+    ended_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-started_on", "-id"]
 
 
 class EmployeeAddress(TimeStamped):
