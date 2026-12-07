@@ -21,7 +21,7 @@
       </label>
     </form>
   </div>
-  <p class="info-banner">Income and tax use the new tax regime. Accepted investment declarations are deducted from annual income along with the standard deduction, and the tax payable updates from that figure.</p>
+  <p class="info-banner">Income and tax use the new tax regime. Section 80C and other Chapter VI-A investments, including the ₹1.5 lakh limit, are not deducted. Taxable income is annual income minus the standard deduction.</p>
   <div class="pay-split">
     <article class="card decl-window">
       <header>
@@ -40,7 +40,7 @@
     </article>
   </div>
   <div class="pay-stats">
-    <article><span>Net taxable income</span><strong>{{ tax.taxable|rupee }}</strong><small>{{ tax.gross|rupee }} − {{ tax.standard_deduction|rupee }} standard deduction − {{ tax.declared_deduction|rupee }} accepted declarations</small></article>
+    <article><span>Net taxable income</span><strong>{{ tax.taxable|rupee }}</strong><small>{{ tax.gross|rupee }} − {{ tax.standard_deduction|rupee }} standard deduction{% if tax.declared_deduction %} − {{ tax.declared_deduction|rupee }} employer NPS{% endif %}</small></article>
     <article><span>Total tax payable</span><strong>{{ tax.tax|rupee }}</strong></article>
     <article><span>Tax already paid</span><strong>{{ tax.paid|rupee }}</strong></article>
   </div>
@@ -240,7 +240,7 @@
   {% else %}
   <section class="decl-block">
     <h2>{% if group == "80c" %}1.5 Lac deductions{% else %}Other deductions{% endif %}</h2>
-    <p class="muted">{% if group == "80c" %}The aggregate of section 80C deductions.{% else %}Other deductions under chapter VI-A.{% endif %}</p>
+    <p class="muted">{% if group == "80c" %}Section 80C can be declared here. The new tax regime does not deduct it from taxable income.{% else %}Chapter VI-A amounts are kept on record. Only employer NPS under 80CCD(2) reduces taxable income.{% endif %}</p>
     <div class="decl-stats">
       {% if group_limit %}<div><span>Max limit</span><strong>{{ group_limit|rupee }}</strong></div>{% endif %}
       <div><span>Amount declared</span><strong>{% if active_section %}{{ active_section.declared|rupee }}{% else %}₹0.00{% endif %}</strong></div>

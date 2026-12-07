@@ -79,7 +79,7 @@
       <table class="itx-lines">
         <tbody>
           <tr><td>Standard deduction</td><td>{{ tax.standard_deduction|rupee }}</td></tr>
-          <tr><td>Accepted investment declarations</td><td>{{ tax.declared_deduction|rupee }}</td></tr>
+          {% if tax.declared_deduction %}<tr><td>Employer NPS under section 80CCD(2)</td><td>{{ tax.declared_deduction|rupee }}</td></tr>{% endif %}
         </tbody>
       </table>
     </div>
