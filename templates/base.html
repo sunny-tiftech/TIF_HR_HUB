@@ -8,7 +8,7 @@
   <link rel="icon" href="{% static 'brand/favicon.ico' %}" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'brand/favicon-32.png' %}">
   <link rel="apple-touch-icon" href="{% static 'brand/apple-touch-icon.png' %}">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=102">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=104">
 </head>
 <body>
   <div class="app">
@@ -36,11 +36,19 @@
         </form>
         <div class="who">
           <a href="{% url 'portal:inbox' %}">Inbox{% if inbox_count %} ({{ inbox_count }}){% endif %}</a>
-          {% if me %}
-            <span class="avatar">{{ me.full_name|initials }}</span>
-            <span class="who-name">{{ me.full_name }}</span>
+          {% if request.user.is_authenticated %}
+          <details class="account-menu">
+            <summary>
+              <span class="avatar">{% if me %}{{ me.full_name|initials }}{% else %}•{% endif %}</span>
+              <span class="who-name">{% if me %}{{ me.full_name }}{% else %}{{ request.user.email }}{% endif %}</span>
+            </summary>
+            <div class="account-pop">
+              {% if me %}<a href="{% url 'me:profile' %}">My profile</a>{% endif %}
+              <a href="{% url 'accounts:password' %}">Change password</a>
+              <button type="button" id="signout-open">Sign out</button>
+            </div>
+          </details>
           {% endif %}
-          <button class="btn btn-ghost btn-tiny" type="button" id="signout-open">Sign out</button>
         </div>
       </header>
       <div class="stage">
@@ -108,7 +116,12 @@
   <script src="{% static 'js/app.js' %}?v=5"></script>
   <script>
     document.getElementById("signout-open")?.addEventListener("click", () => {
+      document.querySelector(".account-menu")?.removeAttribute("open");
       document.getElementById("signout-dialog")?.showModal();
+    });
+    document.addEventListener("click", (event) => {
+      const menu = document.querySelector(".account-menu");
+      if (menu && !menu.contains(event.target)) menu.removeAttribute("open");
     });
     (function () {
       const button = document.getElementById("chat-dock-open");

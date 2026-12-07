@@ -5,11 +5,14 @@ from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model, login
+from django.contrib.auth import get_user_model, login, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.views import LoginView
+from django.core.exceptions import ValidationError
 from django.core import signing
 from django.http import HttpResponseRedirect
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
@@ -181,6 +184,30 @@ def google_callback(request):
         return redirect("accounts:login")
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return _with_preview(user, _safe_next(next_url))
+
+
+@login_required
+def change_password(request):
+    if request.method == "POST":
+        current = request.POST.get("current") or ""
+        password = request.POST.get("password") or ""
+        confirm = request.POST.get("confirm") or ""
+        if not request.user.check_password(current):
+            messages.error(request, "Current password is not correct.")
+        elif password != confirm:
+            messages.error(request, "The new passwords do not match.")
+        else:
+            try:
+                validate_password(password, request.user)
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            else:
+                request.user.set_password(password)
+                request.user.save(update_fields=["password"])
+                update_session_auth_hash(request, request.user)
+                messages.success(request, "Password updated.")
+                return redirect("me:profile")
+    return render(request, "accounts/password.html", {"page_title": "Change password", "crumbs": ["Account", "Change password"]})
 
 
 def _google_profile(request, code):
