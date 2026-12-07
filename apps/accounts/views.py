@@ -91,21 +91,22 @@ class EmailLoginView(LoginView):
 def forgot_password(request):
     from django.contrib.auth import get_user_model
 
+    context = {"title": "Reset password", "sent": False, "reset_link": ""}
     if request.method == "POST":
         email = (request.POST.get("email") or "").strip().lower()
         user = get_user_model().objects.filter(email__iexact=email, is_active=True).first()
-        messages.success(request, "If that email can sign in, a reset link is ready.")
+        context["sent"] = True
+        context["email"] = email
         if user:
             token = signing.dumps({"uid": user.pk}, salt="password-reset")
             link = request.build_absolute_uri(reverse("accounts:reset", args=[token]))
             if not getattr(settings, "EMAIL_HOST", ""):
-                messages.info(request, f"Mail is not configured on this server. Reset link: {link}")
+                context["reset_link"] = link
             else:
                 from django.core.mail import send_mail
 
                 send_mail("Reset your TIF HR HUB password", link, getattr(settings, "DEFAULT_FROM_EMAIL", "hr@tiftechnologies.com"), [user.email], fail_silently=True)
-        return redirect("accounts:login")
-    return render_auth(request, "Reset password", "accounts/forgot.html")
+    return render(request, "accounts/forgot.html", context)
 
 
 def reset_password(request, token):

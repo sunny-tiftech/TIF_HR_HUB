@@ -325,6 +325,8 @@ body:has(.chat-dock) .site-footer { padding-right: 96px; }
 .btn-google { background: #fff; color: var(--ink); border: 1px solid var(--line); gap: 10px; text-decoration: none; }
 .btn-google:hover { background: #f7f9fc; }
 .login-card .errorlist { margin: 12px 0 0; }
+.login-note { margin: 12px 0 0; padding: 10px 12px; background: #ecfdf5; color: #047857; border-radius: 10px; font-size: 14px; }
+.login-note a { color: #047857; }
 .demo-accounts { display: grid; gap: 8px; margin-top: 18px; }
 .demo-accounts form { display: block; }
 .demo-accounts button { width: 100%; text-align: left; background: white; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }

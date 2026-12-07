@@ -2,23 +2,41 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Reset password · TIF HR HUB</title>
-  <link rel="stylesheet" href="/static/css/app.css?v=92">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forgot password · TIF HR HUB</title>
+  <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
+  <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/css/app.css?v=109">
 </head>
 <body class="login-body">
   <main class="login-shell">
+    <section class="login-story">
+      <div>
+        <img class="login-lockup" src="/static/brand/logo-lockup.png" alt="HR HUB · HRMS portal">
+        <h1>The people desk, without the scavenger hunt.</h1>
+        <p>Attendance, leave, pay, hiring, and the conversations in between. One login for employees, managers, and HR.</p>
+      </div>
+    </section>
     <section class="login-panel">
       <div class="login-card">
         <h2 class="serif">Forgot password</h2>
         <form method="post">
           {% csrf_token %}
-          <label>Work email <input class="input" type="email" name="email" required placeholder="name@tiftechnologies.com"></label>
+          <label>Work email
+            <input class="input" type="email" name="email" required placeholder="name@tiftechnologies.com" value="{{ email|default:'' }}">
+          </label>
           <button class="btn" type="submit">Send reset link</button>
         </form>
+        {% if sent %}
+          <p class="login-note">If that work email can sign in, a reset link is ready.</p>
+          {% if reset_link %}<p class="login-note">Mail is not configured on this server. <a href="{{ reset_link }}">Open the reset link</a>.</p>{% endif %}
+        {% endif %}
         {% if messages %}{% for message in messages %}<div class="errorlist">{{ message }}</div>{% endfor %}{% endif %}
         <p><a href="{% url 'accounts:login' %}">Back to sign in</a></p>
       </div>
     </section>
   </main>
+  <footer class="site-footer">Powered by TIF Technologies Pvt. Ltd.</footer>
 </body>
 </html>
