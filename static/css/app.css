@@ -141,6 +141,7 @@ img { max-width: 100%; }
 .doc-rows { list-style: none; margin: 12px 0 0; padding: 0; }
 .doc-rows li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--line); }
 .doc-rows li div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.doc-rows .btn { white-space: nowrap; flex: none; }
 @media (max-width: 800px) { .doc-workspace { grid-template-columns: 1fr; } }
 .content { padding: 22px 26px 48px; min-width: 0; }
 .sheet {
