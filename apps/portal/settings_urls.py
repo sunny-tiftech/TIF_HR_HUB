@@ -13,4 +13,5 @@ urlpatterns = [
     path("payroll/", settings_views.payroll, name="payroll"),
     path("festivals/", settings_views.festivals, name="festivals"),
     path("emails/", settings_views.emails, name="emails"),
+    path("documents/", settings_views.documents, name="documents"),
 ]

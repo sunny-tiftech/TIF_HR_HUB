@@ -234,3 +234,60 @@ def emails(request):
         "logs": EmailLog.objects.all()[:12],
         "crumbs": ["Settings", "Email templates"],
     })
+
+
+@login_required
+def documents(request):
+    require(request, "settings.manage")
+    from django.utils.text import slugify
+
+    from apps.people.models import DocumentType
+    from apps.people.services import ensure_document_catalog
+
+    ensure_document_catalog()
+    editing = DocumentType.objects.filter(pk=request.GET.get("edit")).first()
+    if request.method == "POST":
+        if request.POST.get("op") == "delete":
+            item = get_object_or_404(DocumentType, pk=request.POST.get("id"))
+            if item.documents.exists():
+                messages.error(request, f"{item.name} already has files, so it stays in the list.")
+            else:
+                messages.success(request, f"{item.name} removed.")
+                item.delete()
+            return redirect("settings:documents")
+        name = (request.POST.get("name") or "").strip()
+        folder = (request.POST.get("folder") or "").strip() or "Identity"
+        code = (request.POST.get("code") or "").strip().lower().replace(" ", "-") or slugify(name)[:40]
+        if not name or not code:
+            messages.error(request, "A name is required.")
+            return redirect("settings:documents")
+        item = DocumentType.objects.filter(pk=request.POST.get("id")).first()
+        try:
+            if item is None:
+                DocumentType.objects.create(
+                    name=name[:80],
+                    code=code[:40],
+                    folder=folder[:80],
+                    is_mandatory=_yes(request.POST.get("is_mandatory")),
+                    requires_expiry=_yes(request.POST.get("requires_expiry")),
+                )
+                messages.success(request, f"{name} added. It shows under Me → Documents.")
+            else:
+                item.name = name[:80]
+                item.code = code[:40]
+                item.folder = folder[:80]
+                item.is_mandatory = _yes(request.POST.get("is_mandatory"))
+                item.requires_expiry = _yes(request.POST.get("requires_expiry"))
+                item.save()
+                messages.success(request, f"{name} updated.")
+        except IntegrityError:
+            messages.error(request, "A document type with that name or code already exists.")
+        return redirect("settings:documents")
+    folders = list(dict.fromkeys(DocumentType.objects.values_list("folder", flat=True)))
+    return render(request, "portal/settings_documents.html", {
+        "page_title": "Document types",
+        "types": DocumentType.objects.all(),
+        "folders": folders,
+        "editing": editing,
+        "crumbs": ["Settings", "Document types"],
+    })

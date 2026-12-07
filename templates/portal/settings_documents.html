@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<p class="lede">These are the folders and rows on Me → Documents. A new type appears in Upload pending when it is mandatory, and in its folder either way.</p>
+<form class="form-card" method="post">
+  {% csrf_token %}
+  <h2>{% if editing %}Update {{ editing.name }}{% else %}Add a document type{% endif %}</h2>
+  {% if editing %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
+  <label>Name <input class="input" name="name" required value="{{ editing.name|default:'' }}"></label>
+  <label>Code <input class="input" name="code" value="{{ editing.code|default:'' }}" placeholder="Filled from the name if you leave this blank"></label>
+  <label>Folder
+    <input class="input" name="folder" list="document-folders" required value="{{ editing.folder|default:'Identity' }}">
+    <datalist id="document-folders">
+      {% for folder in folders %}<option value="{{ folder }}">{% endfor %}
+    </datalist>
+  </label>
+  <label><input type="checkbox" name="is_mandatory" {% if editing and editing.is_mandatory %}checked{% endif %}> Mandatory. Shows in Upload pending until a file is attached.</label>
+  <label><input type="checkbox" name="requires_expiry" {% if editing and editing.requires_expiry %}checked{% endif %}> Ask for an expiry date.</label>
+  <button class="btn" type="submit">{% if editing %}Save type{% else %}Add type{% endif %}</button>
+  {% if editing %}<a href="{% url 'settings:documents' %}">Cancel</a>{% endif %}
+</form>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Folder</th><th>Document</th><th>Mandatory</th><th>Expiry</th><th></th></tr></thead>
+    <tbody>
+      {% for item in types %}
+      <tr>
+        <td>{{ item.folder }}</td>
+        <td>{{ item.name }}<small>{{ item.code }}</small></td>
+        <td>{% if item.is_mandatory %}Yes{% else %}No{% endif %}</td>
+        <td>{% if item.requires_expiry %}Yes{% else %}No{% endif %}</td>
+        <td class="row-actions">
+          <a href="?edit={{ item.pk }}">Edit</a>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="op" value="delete">
+            <input type="hidden" name="id" value="{{ item.pk }}">
+            <button class="btn btn-ghost btn-tiny" type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td class="empty" colspan="5">No document types yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
