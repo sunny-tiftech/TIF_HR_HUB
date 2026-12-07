@@ -899,11 +899,20 @@ def profile(request):
     section = request.GET.get("tab") or "about"
     if section in {"personal", "bank", "contacts"}:
         section = "profile"
-    if section not in {"about", "profile", "job"}:
+    if section not in {"about", "profile", "job", "assets"}:
         section = "about"
     about_view = request.GET.get("view") or "summary"
     if about_view not in {"summary", "timeline", "wall"}:
         about_view = "summary"
+    if request.method == "POST" and employee and request.POST.get("op") == "acknowledge":
+        from apps.assets.models import AssetAssignment
+
+        assignment = AssetAssignment.objects.filter(pk=request.POST.get("assignment"), employee=employee, returned_on__isnull=True).first()
+        if assignment and assignment.acknowledged_on is None:
+            assignment.acknowledged_on = timezone.localdate()
+            assignment.save(update_fields=["acknowledged_on", "updated_at"])
+            messages.success(request, f"{assignment.asset.name} acknowledged.")
+        return redirect(f"{reverse('me:profile')}?tab=assets&asset=assigned")
     if request.method == "POST" and employee and request.POST.get("op") == "change":
         field = request.POST.get("field") or ""
         new_value = (request.POST.get("new_value") or "").strip()[:200]
@@ -1079,4 +1088,14 @@ def profile(request):
         "notice_label": f"Default Notice Period ({notice_months} Months)" if employee.notice_days in {30, 60, 90} else f"{employee.notice_days} days",
         "manager_manager": employee.manager.manager if employee.manager_id else None,
     })
+    if section == "assets":
+        from apps.assets.models import AssetAssignment, AssetDamageCharge, AssetRequest
+
+        asset_tab = request.GET.get("asset") or "assigned"
+        if asset_tab not in {"assigned", "requests", "charges"}:
+            asset_tab = "assigned"
+        context["asset_tab"] = asset_tab
+        context["assignments"] = AssetAssignment.objects.filter(employee=employee, returned_on__isnull=True).select_related("asset", "asset__category", "asset__asset_type")
+        context["asset_requests"] = AssetRequest.objects.filter(employee=employee).select_related("category")
+        context["damage_charges"] = AssetDamageCharge.objects.filter(employee=employee).select_related("asset")
     return render(request, "portal/me_profile.html", context)

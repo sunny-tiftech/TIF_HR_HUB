@@ -213,7 +213,7 @@
     </article>
   </div>
 
-  {% else %}
+  {% elif section == "job" %}
   <div class="keka-grid">
     <article class="keka-card">
       <h2>Job Details</h2>
@@ -270,6 +270,62 @@
         <div><span>Air ticket policy</span><strong><em class="missing">-Not Set-</em></strong></div>
       </div>
     </article>
+  </div>
+  {% elif section == "assets" %}
+  <div class="profile-assets">
+    <h2 class="docs-title">My assets</h2>
+    <nav class="keka-sub" aria-label="Assets">
+      <a class="{% if asset_tab == 'assigned' %}on{% endif %}" href="?tab=assets&asset=assigned">Assigned assets</a>
+      <a class="{% if asset_tab == 'requests' %}on{% endif %}" href="?tab=assets&asset=requests">Asset requests</a>
+      <a class="{% if asset_tab == 'charges' %}on{% endif %}" href="?tab=assets&asset=charges">Asset damage charges</a>
+    </nav>
+    {% if asset_tab == "requests" %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Category</th><th>Reason</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for row in asset_requests %}
+          <tr><td>{{ row.category.name }}</td><td>{{ row.reason }}</td><td>{{ row.get_status_display }}</td></tr>
+          {% empty %}<tr><td class="empty" colspan="3">No asset requests.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% elif asset_tab == "charges" %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Asset</th><th>Charged on</th><th>Amount</th><th>Note</th></tr></thead>
+        <tbody>
+          {% for row in damage_charges %}
+          <tr><td>{{ row.asset.name }}<small>{{ row.asset.tag }}</small></td><td>{{ row.charged_on|pretty_date }}</td><td>{{ row.amount }}</td><td>{{ row.note }}</td></tr>
+          {% empty %}<tr><td class="empty" colspan="4">No damage charges.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="lede">Assets that are currently assigned to you.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Asset type</th><th>Asset</th><th>Asset category</th><th>Assigned on</th><th>Acknowledgement status</th><th>Latest condition</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for row in assignments %}
+          <tr>
+            <td>{{ row.asset.asset_type.name|default:"—" }}</td>
+            <td>{{ row.asset.name }}<small>{{ row.asset.tag }}</small></td>
+            <td>{{ row.asset.category.name }}</td>
+            <td>{{ row.assigned_on|pretty_date }}</td>
+            <td>{% if row.acknowledged_on %}Acknowledged{% else %}Pending{% endif %}</td>
+            <td>{{ row.asset.get_condition_display }}</td>
+            <td>
+              {% if not row.acknowledged_on %}
+              <form method="post">{% csrf_token %}<input type="hidden" name="op" value="acknowledge"><input type="hidden" name="assignment" value="{{ row.pk }}"><button class="btn btn-ghost btn-tiny" type="submit">Acknowledge</button></form>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+          {% empty %}<tr><td class="empty" colspan="7">No assets assigned.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
   </div>
   {% endif %}
 </section>

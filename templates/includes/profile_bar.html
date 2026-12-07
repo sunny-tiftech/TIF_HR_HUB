@@ -25,5 +25,5 @@
   <a class="{% if section == 'profile' %}on{% endif %}" href="{% url 'me:profile' %}?tab=profile">Profile</a>
   <a class="{% if section == 'job' %}on{% endif %}" href="{% url 'me:profile' %}?tab=job">Job</a>
   <a class="{% if section == 'documents' %}on{% endif %}" href="{% url 'me:documents' %}">Documents</a>
-  <a class="{% if section == 'assets' %}on{% endif %}" href="{% url 'people:employee' employee.employee_code %}?tab=assets">Assets</a>
+  <a class="{% if section == 'assets' %}on{% endif %}" href="{% url 'me:profile' %}?tab=assets">Assets</a>
 </nav>
