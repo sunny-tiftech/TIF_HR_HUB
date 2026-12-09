@@ -843,8 +843,16 @@ form.filter-row, form.range-form, form.decide { flex-direction: row; align-items
 }
 .master-screen form.master-form { flex-direction: column; align-items: stretch; flex: 1; min-height: 0; margin: 0; width: auto; }
 .master-screen .drawer-pad { display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow: auto; flex: 1; }
-.master-screen form.master-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #344054; }
-.master-screen .kra-drawer footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 18px 24px; margin-bottom: 8px; border-top: 1px solid #e6ebf1; }
+.master-screen form.master-form .drawer-pad label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #344054; }
+.master-screen .kra-drawer footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 16px 18px 24px; margin-bottom: 8px; border-top: 1px solid #e6ebf1; }
+.master-screen .kra-drawer footer .btn { align-self: center; box-sizing: border-box; height: 44px; padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; justify-content: center; }
+.users-window { padding: 0; overflow: hidden; }
+.users-window .table-wrap { margin: 0; }
+.users-window table { margin: 0; }
+.icon-edit { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; color: #344054; background: #fff; border: 1px solid #e6ebf1; }
+.icon-edit:hover { color: #5b4bd6; border-color: #d9d6fe; background: #f5f3ff; }
+.icon-edit svg { width: 16px; height: 16px; display: block; }
+td.row-edit { width: 52px; text-align: right; }
 .profile-hero { margin-bottom: 16px; }
 .profile-hero .avatar.lg { width: 52px; height: 52px; font-size: 16px; }
 .profile-hero p { margin: 2px 0 0; color: #667085; font-size: 13px; }
