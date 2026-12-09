@@ -1,5 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.validators import validate_email
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -109,59 +111,33 @@ def candidates(request):
     })
 
 
-@login_required
-def candidate_new(request):
-    require(request, "hire.manage")
-    if request.method == "POST":
-        name = (request.POST.get("full_name") or "").strip()
-        email = (request.POST.get("email") or "").strip()
-        job = JobOpening.objects.filter(pk=request.POST.get("job")).first()
-        stage = PipelineStage.objects.filter(pk=request.POST.get("stage")).first()
-        phone = (request.POST.get("phone") or "").strip()
-        digits = "".join(ch for ch in phone if ch.isdigit())
-        if not name or job is None or stage is None or not (email or digits):
-            messages.error(request, "Name, a job, a stage, and either an email or a phone number are required.")
-            return redirect(request.get_full_path())
-        if phone and len(digits) < 8:
-            messages.error(request, "The phone number needs real digits. “abc” is not a number.")
-            return redirect(request.get_full_path())
-        if email and Candidate.objects.filter(email__iexact=email, job=job).exists():
-            messages.error(request, "That email is already on this job.")
-            return redirect(request.get_full_path())
-        try:
-            experience = round(float(request.POST.get("experience_years") or "0"), 1)
-        except ValueError:
-            messages.error(request, "Experience has to be a number from 0 to 50.")
-            return redirect(request.get_full_path())
-        if experience < 0 or experience > 50:
-            messages.error(request, "Experience has to be between 0 and 50 years.")
-            return redirect(request.get_full_path())
-        try:
-            notice = int(request.POST.get("notice_days") or 30)
-        except ValueError:
-            messages.error(request, "Notice period has to be a whole number of days.")
-            return redirect(request.get_full_path())
-        if notice < 0 or notice > 180:
-            messages.error(request, "Notice period has to be between 0 and 180 days.")
-            return redirect(request.get_full_path())
-        Candidate.objects.create(
-            job=job,
-            stage=stage,
-            full_name=name[:120],
-            email=email[:254],
-            phone=phone[:20],
-            source=(request.POST.get("source") or "Other")[:60],
-            current_company=(request.POST.get("current_company") or "")[:120],
-            experience_years=experience,
-            notice_days=notice,
-            resume=request.FILES.get("resume"),
-        )
-        messages.success(request, f"{name} added to {job.title}.")
-        return redirect("hiring:candidates")
-    jobs = JobOpening.objects.filter(status=JobOpening.Status.OPEN).order_by("title")
-    stages = PipelineStage.objects.order_by("sort_order")
-    sourced = stages.filter(code="sourced").first()
-    chosen_job = request.GET.get("job") or ""
+def _phone_digits(value):
+    return "".join(ch for ch in (value or "") if ch.isdigit())
+
+
+def _phone_key(value):
+    digits = _phone_digits(value)
+    if len(digits) > 10:
+        return digits[-10:]
+    return digits
+
+
+def _candidate_fields(jobs, stages, values):
+    return [
+        {"name": "job", "label": "Job", "required": True, "value": values.get("job", ""), "options": [(job.pk, job.title) for job in jobs]},
+        {"name": "full_name", "label": "Name", "required": True, "value": values.get("full_name", ""), "placeholder": "Full name"},
+        {"name": "email", "label": "Email", "type": "email", "value": values.get("email", ""), "help": "Name is required. Give an email or a phone number."},
+        {"name": "phone", "label": "Phone", "value": values.get("phone", ""), "pattern": r"[0-9+\s()-]{8,20}", "title": "Use digits, for example 9811110001", "placeholder": "9811110001"},
+        {"name": "source", "label": "Source", "value": values.get("source", "LinkedIn"), "options": [(name, name) for name in ("LinkedIn", "Referral", "Naukri", "Careers page", "Other")]},
+        {"name": "current_company", "label": "Current company", "value": values.get("current_company", "")},
+        {"name": "experience_years", "label": "Experience in years", "type": "number", "required": True, "min": "0", "max": "50", "step": "0.1", "value": values.get("experience_years", "0"), "help": "0 to 50 years."},
+        {"name": "notice_days", "label": "Notice period in days", "type": "number", "required": True, "min": "0", "max": "180", "step": "1", "value": values.get("notice_days", "30"), "help": "0 to 180 days."},
+        {"name": "stage", "label": "Stage", "required": True, "value": values.get("stage", ""), "options": [(stage.pk, stage.name) for stage in stages]},
+        {"name": "resume", "label": "Resume", "type": "file", "accept": ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document", "help": "Optional. PDF or Word, up to 5 MB."},
+    ]
+
+
+def _candidate_page(request, jobs, stages, values):
     return render(request, "ui/form.html", {
         "page_title": "Add candidate",
         "crumbs": ["Hire", "Candidates", "New"],
@@ -170,19 +146,107 @@ def candidate_new(request):
         "cancel_href": reverse("hiring:candidates"),
         "manual": True,
         "multipart": True,
-        "fields": [
-            {"name": "job", "label": "Job", "value": chosen_job, "options": [(job.pk, job.title) for job in jobs]},
-            {"name": "full_name", "label": "Name"},
-            {"name": "email", "label": "Email", "type": "email"},
-            {"name": "phone", "label": "Phone"},
-            {"name": "source", "label": "Source", "value": "LinkedIn", "options": [(name, name) for name in ("LinkedIn", "Referral", "Naukri", "Careers page", "Other")]},
-            {"name": "current_company", "label": "Current company"},
-            {"name": "experience_years", "label": "Experience in years", "type": "number", "value": "0"},
-            {"name": "notice_days", "label": "Notice period in days", "type": "number", "value": "30"},
-            {"name": "stage", "label": "Stage", "value": sourced.pk if sourced else "", "options": [(stage.pk, stage.name) for stage in stages]},
-            {"name": "resume", "label": "Resume", "type": "file"},
-        ],
+        "fields": _candidate_fields(jobs, stages, values),
     })
+
+
+@login_required
+def candidate_new(request):
+    require(request, "hire.manage")
+    jobs = JobOpening.objects.filter(status=JobOpening.Status.OPEN).order_by("title")
+    stages = PipelineStage.objects.order_by("sort_order")
+    sourced = stages.filter(code="sourced").first()
+    if request.method != "POST":
+        return _candidate_page(request, jobs, stages, {
+            "job": request.GET.get("job") or "",
+            "source": "LinkedIn",
+            "experience_years": "0",
+            "notice_days": "30",
+            "stage": sourced.pk if sourced else "",
+        })
+
+    posted = request.POST
+    values = {
+        "job": posted.get("job") or "",
+        "full_name": (posted.get("full_name") or "").strip(),
+        "email": (posted.get("email") or "").strip(),
+        "phone": (posted.get("phone") or "").strip(),
+        "source": posted.get("source") or "Other",
+        "current_company": (posted.get("current_company") or "").strip(),
+        "experience_years": posted.get("experience_years") if posted.get("experience_years") not in (None, "") else "0",
+        "notice_days": posted.get("notice_days") if posted.get("notice_days") not in (None, "") else "30",
+        "stage": posted.get("stage") or "",
+    }
+    name = values["full_name"]
+    email = values["email"]
+    phone = values["phone"]
+    digits = _phone_digits(phone)
+    job = jobs.filter(pk=values["job"]).first()
+    stage = stages.filter(pk=values["stage"]).first()
+    problems = []
+    if not name:
+        problems.append("Name is required.")
+    if job is None:
+        problems.append("Choose an open job.")
+    if stage is None:
+        problems.append("Choose a stage.")
+    if email:
+        try:
+            validate_email(email)
+        except ValidationError:
+            problems.append("That email address is not valid.")
+    phone_bad = bool(phone) and (len(digits) < 8 or len(digits) > 15 or any(ch not in "0123456789+-() " for ch in phone))
+    if phone_bad:
+        problems.append("Phone needs 8 to 15 digits. “abc” is not a phone number.")
+    elif not email and len(digits) < 8:
+        problems.append("Give an email or a phone number.")
+    if job and email and Candidate.objects.filter(job=job, email__iexact=email).exists():
+        problems.append("That email is already on this job.")
+    if job and len(digits) >= 8:
+        key = _phone_key(phone)
+        taken = any(_phone_key(row) == key for row in Candidate.objects.filter(job=job).exclude(phone="").values_list("phone", flat=True))
+        if taken:
+            problems.append("That phone number is already on this job.")
+    try:
+        experience = round(float(values["experience_years"]), 1)
+    except ValueError:
+        experience = None
+        problems.append("Experience has to be a number from 0 to 50.")
+    if experience is not None and (experience < 0 or experience > 50):
+        problems.append("Experience has to be between 0 and 50 years.")
+    try:
+        notice = int(values["notice_days"])
+    except ValueError:
+        notice = None
+        problems.append("Notice period has to be a whole number from 0 to 180.")
+    if notice is not None and (notice < 0 or notice > 180):
+        problems.append("Notice period has to be between 0 and 180 days.")
+    resume = request.FILES.get("resume")
+    if resume:
+        suffix = resume.name.rsplit(".", 1)[-1].lower() if "." in resume.name else ""
+        if suffix not in {"pdf", "doc", "docx"}:
+            problems.append("Resume has to be a PDF or Word file.")
+        elif resume.size > 5 * 1024 * 1024:
+            problems.append("Resume has to be 5 MB or smaller.")
+    if problems:
+        for problem in problems:
+            messages.error(request, problem)
+        return _candidate_page(request, jobs, stages, values)
+
+    Candidate.objects.create(
+        job=job,
+        stage=stage,
+        full_name=name[:120],
+        email=email[:254],
+        phone=phone[:20],
+        source=(values["source"] or "Other")[:60],
+        current_company=values["current_company"][:120],
+        experience_years=experience,
+        notice_days=notice,
+        resume=resume,
+    )
+    messages.success(request, f"{name} added to {job.title}.")
+    return redirect("hiring:candidates")
 
 
 @login_required

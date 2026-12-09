@@ -11,14 +11,17 @@
       {% else %}
         <label class="manual-field">{{ field.label }}
           {% if field.options %}
-            <select class="input" name="{{ field.name }}">
+            <select class="input" name="{{ field.name }}" {% if field.required %}required{% endif %}>
               {% for value, label in field.options %}<option value="{{ value }}" {% if field.value|stringformat:"s" == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>{% endfor %}
             </select>
           {% elif field.textarea %}
-            <textarea class="input" name="{{ field.name }}" rows="4"></textarea>
+            <textarea class="input" name="{{ field.name }}" rows="4" {% if field.required %}required{% endif %}>{{ field.value|default:'' }}</textarea>
+          {% elif field.type == "file" %}
+            <input class="input" name="{{ field.name }}" type="file" {% if field.accept %}accept="{{ field.accept }}"{% endif %} {% if field.required %}required{% endif %}>
           {% else %}
-            <input class="input" name="{{ field.name }}" type="{{ field.type|default:'text' }}" value="{{ field.value|default:'' }}">
+            <input class="input" name="{{ field.name }}" type="{{ field.type|default:'text' }}" value="{{ field.value|default:'' }}" {% if field.required %}required{% endif %} {% if field.min != None %}min="{{ field.min }}"{% endif %} {% if field.max != None %}max="{{ field.max }}"{% endif %} {% if field.step %}step="{{ field.step }}"{% endif %} {% if field.pattern %}pattern="{{ field.pattern }}"{% endif %} {% if field.placeholder %}placeholder="{{ field.placeholder }}"{% endif %} {% if field.title %}title="{{ field.title }}"{% endif %}>
           {% endif %}
+          {% if field.help %}<small class="muted">{{ field.help }}</small>{% endif %}
         </label>
       {% endif %}
     {% endfor %}
