@@ -67,12 +67,13 @@ def ticket(request, number):
     if request.method == "POST" and me:
         if request.POST.get("body"):
             TicketComment.objects.create(ticket=item, author=me, body=request.POST.get("body"), is_internal=bool(request.POST.get("internal")) and has_perm(request.user, "helpdesk.manage"))
-        if request.POST.get("status") and has_perm(request.user, "helpdesk.manage"):
-            item.status = request.POST.get("status")
+        posted_status = request.POST.get("status")
+        if posted_status in Ticket.Status.values and has_perm(request.user, "helpdesk.manage") and posted_status != item.status:
+            item.status = posted_status
             item.save(update_fields=["status", "updated_at"])
         messages.success(request, "Ticket updated.")
         return redirect("helpdesk:ticket", number=number)
     comments = item.comments.select_related("author")
     if not has_perm(request.user, "helpdesk.manage"):
         comments = comments.filter(is_internal=False)
-    return render(request, "helpdesk/ticket.html", {"page_title": item.number, "ticket": item, "comments": comments, "crumbs": ["Helpdesk", item.number], "manage": has_perm(request.user, "helpdesk.manage")})
+    return render(request, "helpdesk/ticket.html", {"page_title": item.number, "ticket": item, "comments": comments, "crumbs": ["Helpdesk", item.number], "manage": has_perm(request.user, "helpdesk.manage"), "status_choices": Ticket.Status.choices})

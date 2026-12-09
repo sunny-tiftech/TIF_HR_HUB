@@ -9,15 +9,29 @@
   <textarea class="input" name="body" rows="3" placeholder="Reply"></textarea>
   {% if manage %}
     <label>Status
-      <select class="input" name="status">
-        <option value="open" {% if ticket.status == "open" %}selected{% endif %}>Open</option>
-        <option value="in_progress" {% if ticket.status == "in_progress" %}selected{% endif %}>In progress</option>
-        <option value="resolved" {% if ticket.status == "resolved" %}selected{% endif %}>Resolved</option>
-        <option value="closed" {% if ticket.status == "closed" %}selected{% endif %}>Closed</option>
+      <select class="input" name="status" autocomplete="off" data-current-status="{{ ticket.status }}">
+        {% for value, label in status_choices %}
+        <option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
       </select>
     </label>
     <label><input type="checkbox" name="internal"> Internal note</label>
   {% endif %}
   <button class="btn" type="submit">Update</button>
 </form>
+{% if manage %}
+<script>
+  (function () {
+    const select = document.querySelector("select[data-current-status]");
+    if (!select) return;
+    const apply = () => {
+      if ([...select.options].some((option) => option.value === select.dataset.currentStatus)) {
+        select.value = select.dataset.currentStatus;
+      }
+    };
+    apply();
+    window.addEventListener("pageshow", apply);
+  })();
+</script>
+{% endif %}
 {% endblock %}

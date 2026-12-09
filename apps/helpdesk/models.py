@@ -22,7 +22,7 @@ class Ticket(TimeStamped):
 
     class Status(models.TextChoices):
         OPEN = "open", "Open"
-        IN_PROGRESS = "in_progress", "In progress"
+        IN_PROGRESS = "in_progress", "In Progress"
         RESOLVED = "resolved", "Resolved"
         CLOSED = "closed", "Closed"
 
