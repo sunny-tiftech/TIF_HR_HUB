@@ -299,34 +299,53 @@ def payroll(request):
     return render(request, "portal/settings_payroll.html", {"page_title": "Payroll settings", "config": config, "groups": PayGroup.objects.all(), "crumbs": ["Settings", "Payroll"]})
 
 
+def _calendar_for_year(year, company):
+    from apps.organization.models import HolidayCalendar
+
+    calendar = HolidayCalendar.objects.filter(year=year).order_by("name").first()
+    if calendar is None:
+        calendar = HolidayCalendar.objects.create(name=f"Holidays {year}", year=year, company=company)
+    return calendar
+
+
 @login_required
 def festivals(request):
     require(request, "settings.manage")
-    from apps.organization.models import Holiday, HolidayCalendar
+    from datetime import datetime
 
-    year = int(request.GET.get("year") or timezone.localdate().year)
-    calendar = HolidayCalendar.objects.filter(year=year).order_by("name").first()
-    if calendar is None:
-        calendar = HolidayCalendar.objects.create(name=f"Holidays {year}", year=year)
+    from apps.organization.models import Holiday
+
+    today = timezone.localdate()
+    try:
+        year = int(request.GET.get("year") or today.year)
+    except (TypeError, ValueError):
+        year = today.year
     if request.method == "POST":
         name = (request.POST.get("name") or "").strip()
         raw = request.POST.get("holiday_date") or ""
-        if name and raw:
-            holiday, _ = Holiday.objects.update_or_create(
-                calendar=calendar,
-                name=name[:120],
-                defaults={"holiday_date": raw, "is_optional": bool(request.POST.get("is_optional"))},
-            )
-            from apps.core.notices import send_notice
+        try:
+            holiday_date = datetime.strptime(raw, "%Y-%m-%d").date()
+        except ValueError:
+            holiday_date = None
+        if not name or holiday_date is None:
+            messages.error(request, "A holiday needs a name and a date.")
+            return redirect(f"{reverse('settings:festivals')}?year={year}")
+        calendar = _calendar_for_year(holiday_date.year, request.user.company)
+        holiday, _ = Holiday.objects.update_or_create(
+            calendar=calendar,
+            name=name[:120],
+            defaults={"holiday_date": holiday_date, "is_optional": bool(request.POST.get("is_optional"))},
+        )
+        Holiday.objects.filter(name=holiday.name, holiday_date=holiday_date).exclude(pk=holiday.pk).delete()
+        from apps.core.notices import send_notice
 
-            send_notice("holiday", name=holiday.name, date=holiday.holiday_date)
-            messages.success(request, f"{holiday.name} saved for {year}.")
-        return redirect(f"{reverse('settings:festivals')}?year={year}")
-    holidays = calendar.holidays.order_by("holiday_date")
-    years = list(range(timezone.localdate().year - 1, timezone.localdate().year + 3))
+        send_notice("holiday", name=holiday.name, date=holiday.holiday_date.strftime("%d %b %Y"))
+        messages.success(request, f"{holiday.name} saved for {holiday_date.year}.")
+        return redirect(f"{reverse('settings:festivals')}?year={holiday_date.year}")
+    holidays = Holiday.objects.filter(holiday_date__year=year).order_by("holiday_date")
+    years = list(range(today.year - 1, today.year + 3))
     return render(request, "portal/settings_festivals.html", {
         "page_title": "Holidays list",
-        "calendar": calendar,
         "holidays": holidays,
         "year": year,
         "years": years,
