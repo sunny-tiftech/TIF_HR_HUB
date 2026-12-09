@@ -29,7 +29,7 @@
           {% for holiday in holidays %}
             <div class="holiday-slide">
               <strong>{{ holiday.name }}</strong>
-              <span>{{ holiday.holiday_date|date:"D, j F Y" }}{% if holiday.is_optional %} · Optional{% endif %}</span>
+              <span>{{ holiday.holiday_date|date:"d M Y" }}{% if holiday.is_optional %} · Optional{% endif %}</span>
             </div>
           {% empty %}
             <div class="holiday-slide">
@@ -67,7 +67,7 @@
     <section class="card time-card">
       <div class="time-head">
         <span class="kicker">Time today</span>
-        <span class="time-date">{{ today|date:"D, j M Y" }}</span>
+        <span class="time-date">{{ today|date:"d M Y" }}</span>
       </div>
       <strong id="clock">—</strong>
       {% if me %}
@@ -127,7 +127,7 @@
   <div class="dash-main">
     <section class="card celebrate">
       <div class="card-title">
-        <h3>Celebrations · {{ today|date:"F" }}</h3>
+        <h3>Celebrations · {{ today|date:"M Y" }}</h3>
         <a href="{% url 'portal:celebrations' %}">View full list</a>
       </div>
       <div class="celebrate-box">
@@ -151,21 +151,21 @@
         <div class="cel-pane cel-b">
           <ul>
             {% for person in birthdays %}
-              <li><span class="avatar">{{ person.full_name|initials }}</span><span><b>{{ person.full_name }}</b><small>{{ person.date_of_birth|date:"j M" }} · {{ person.department.name }}</small></span></li>
+              <li><span class="avatar">{{ person.full_name|initials }}</span><span><b>{{ person.full_name }}</b><small>{{ person.date_of_birth|date:"d M Y" }} · {{ person.department.name }}</small></span></li>
             {% empty %}<li class="quiet">No birthdays today or later this month.</li>{% endfor %}
           </ul>
         </div>
         <div class="cel-pane cel-a">
           <ul>
             {% for person in anniversaries %}
-              <li><span class="avatar">{{ person.full_name|initials }}</span><span><b>{{ person.full_name }}</b><small>Joined {{ person.date_of_joining|date:"Y" }} · {{ person.department.name }}</small></span></li>
+              <li><span class="avatar">{{ person.full_name|initials }}</span><span><b>{{ person.full_name }}</b><small>Joined {{ person.date_of_joining|date:"d M Y" }} · {{ person.department.name }}</small></span></li>
             {% empty %}<li class="quiet">No anniversaries today or later this month.</li>{% endfor %}
           </ul>
         </div>
         <div class="cel-pane cel-n">
           <ul>
             {% for person in new_joinees %}
-              <li><span class="avatar">{{ person.full_name|initials }}</span><span><b>{{ person.full_name }}</b><small>Joined {{ person.date_of_joining|date:"j M" }} · {{ person.designation.name }}</small></span></li>
+              <li><span class="avatar">{{ person.full_name|initials }}</span><span><b>{{ person.full_name }}</b><small>Joined {{ person.date_of_joining|date:"d M Y" }} · {{ person.designation.name }}</small></span></li>
             {% empty %}<li class="quiet">No joinings today or later this month.</li>{% endfor %}
           </ul>
         </div>

@@ -496,13 +496,13 @@ def _insight_context(people, start, end):
             "hours": round(sum(row.worked_minutes or 0 for row in rows) / 60, 1),
         })
     return {
-        "labels": [day.strftime("%d %b").lstrip("0") for day in _dates(start, end)],
+        "labels": [day.strftime("%d %b %Y") for day in _dates(start, end)],
         "on_time_board": sorted(on_time_board, key=lambda row: row["percent"], reverse=True)[:8],
         "hours_board": sorted(hours_board, key=lambda row: row["average"], reverse=True)[:8],
         "least_hours": sorted(hours_board, key=lambda row: row["average"])[:8],
         "ot_board": sorted(ot_board, key=lambda row: row["total"], reverse=True)[:8],
-        "on_time_bars": _bars([day.strftime("%d %b").lstrip("0") for day in _dates(start, end)], on_time_series),
-        "late_bars": _bars([day.strftime("%d %b").lstrip("0") for day in _dates(start, end)], late_series),
+        "on_time_bars": _bars([day.strftime("%d %b %Y") for day in _dates(start, end)], on_time_series),
+        "late_bars": _bars([day.strftime("%d %b %Y") for day in _dates(start, end)], late_series),
         "hour_points": _points(hour_series),
         "ot_points": _points(ot_series),
         "break_points": _points([0 for _ in hour_series]),
@@ -660,7 +660,7 @@ def _leave_overview(people, types, start, end):
     taken = list(
         LeaveRequest.objects.filter(employee_id__in=ids, status="approved", start_date__lte=end, end_date__gte=start).select_related("employee", "leave_type")
     )
-    labels = [day.strftime("%d %b").lstrip("0") for day in _dates(start, end)]
+    labels = [day.strftime("%d %b %Y") for day in _dates(start, end)]
     series = []
     totals = []
     for leave_type in types:
@@ -745,7 +745,7 @@ def _past_leave(request, people, types, company, start, end):
         if item.start_date == item.end_date:
             when = item.start_date.strftime("%d %b %Y")
         else:
-            when = f"{item.start_date:%d %b} – {item.end_date:%d %b %Y}"
+            when = f"{item.start_date:%d %b %Y} – {item.end_date:%d %b %Y}"
         rows.append({
             "item": item,
             "when": when,
@@ -895,10 +895,7 @@ def _person_filters(request, person, query=""):
 
 
 def _rupees(value):
-    amount = inr(value or 0).replace("₹", "")
-    if amount.endswith(".00"):
-        amount = amount[:-3]
-    return amount
+    return inr(value or 0)
 
 
 def _claim_row(claim):
@@ -1157,7 +1154,7 @@ def performance(request):
         "tab": tab,
         "tab_menu": True,
         "period": period,
-        "period_label": f"{period} ({start:%d %b} – {end:%d %b})",
+        "period_label": f"{period} ({start:%d %b %Y} – {end:%d %b %Y})",
         "periods": [f"H1-{start.year}", f"H2-{start.year}"],
         "people": people,
         "skills": Skill.objects.all(),

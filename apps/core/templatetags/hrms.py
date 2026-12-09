@@ -1,7 +1,7 @@
 from django import template
 from django.utils.safestring import mark_safe
 
-from apps.core.money import dmy, inr
+from apps.core.money import dmy, dmy_hm, inr
 
 register = template.Library()
 
@@ -65,6 +65,11 @@ def initials(value):
 @register.filter
 def pretty_date(value):
     return dmy(value)
+
+
+@register.filter
+def pretty_when(value):
+    return dmy_hm(value)
 
 
 @register.filter

@@ -18,7 +18,7 @@ from apps.attendance.models import (
 from apps.attendance.services import record_punch
 from apps.core.access import can_act, current_employee, require
 from apps.core.http import safe_next
-from apps.core.money import dmy
+from apps.core.money import dmy, inr
 from apps.core.present import plain, render_module, status
 from apps.organization.models import CaptureSetting, Holiday, OvertimePolicy, PenalizationPolicy, Shift, WeeklyOffPattern
 
@@ -144,7 +144,7 @@ def partial(request):
 @login_required
 def overtime(request):
     _guard_time(request)
-    rows = [{"cells": [plain(i.employee.full_name), plain(dmy(i.work_date)), plain(i.minutes), plain(i.amount), plain(i.reason), status(i.status)]} for i in OvertimeRequest.objects.select_related("employee")]
+    rows = [{"cells": [plain(i.employee.full_name), plain(dmy(i.work_date)), plain(i.minutes), plain(inr(i.amount)), plain(i.reason), status(i.status)]} for i in OvertimeRequest.objects.select_related("employee")]
     return render_module(request, title="Overtime", nav="time", crumbs=["Time", "Overtime"], columns=["Employee", "Date", "Minutes", "Amount", "Reason", "Status"], rows=rows, intro="Approved overtime can be pulled into the open payroll cycle.")
 
 

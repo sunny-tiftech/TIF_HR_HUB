@@ -1,9 +1,12 @@
+from datetime import date, datetime
 from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
 from django.shortcuts import render
+from django.utils import timezone
 
 from apps.core.access import current_employee
+from apps.core.money import dmy
 
 
 def render_module(
@@ -66,7 +69,16 @@ def qtabs(request, url_name, pairs, default, args=None):
 
 
 def plain(text, href=None):
-    return {"text": "—" if text in (None, "") else str(text), "href": href}
+    if text in (None, ""):
+        shown = "—"
+    elif isinstance(text, datetime):
+        local = timezone.localtime(text) if timezone.is_aware(text) else text
+        shown = local.strftime("%d %b %Y %H:%M")
+    elif isinstance(text, date):
+        shown = dmy(text)
+    else:
+        shown = str(text)
+    return {"text": shown, "href": href}
 
 
 def pill(text, tone="neutral"):

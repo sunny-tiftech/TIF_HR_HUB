@@ -232,7 +232,7 @@
     <thead><tr><th>Asset</th><th>Charged on</th><th>Amount</th><th>Note</th></tr></thead>
     <tbody>
       {% for row in damage_charges %}
-      <tr><td>{{ row.asset.name }}<small>{{ row.asset.tag }}</small></td><td>{{ row.charged_on|pretty_date }}</td><td>{{ row.amount }}</td><td>{{ row.note }}</td></tr>
+      <tr><td>{{ row.asset.name }}<small>{{ row.asset.tag }}</small></td><td>{{ row.charged_on|pretty_date }}</td><td>{{ row.amount|rupee }}</td><td>{{ row.note }}</td></tr>
       {% empty %}<tr><td class="empty" colspan="4">No damage charges.</td></tr>{% endfor %}
     </tbody>
   </table>

@@ -29,3 +29,15 @@ def dmy(value):
     if not value:
         return "—"
     return value.strftime("%d %b %Y")
+
+
+def dmy_hm(value):
+    if not value:
+        return "—"
+    from django.utils import timezone
+
+    if getattr(value, "tzinfo", None) is not None:
+        value = timezone.localtime(value)
+    if hasattr(value, "hour"):
+        return value.strftime("%d %b %Y %H:%M")
+    return value.strftime("%d %b %Y")

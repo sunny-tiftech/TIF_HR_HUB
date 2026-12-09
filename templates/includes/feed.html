@@ -56,7 +56,7 @@
         <span class="avatar">{{ item.poll.author.full_name|initials }}</span>
         <div>
           <strong>{{ item.poll.author.full_name }}</strong>
-          <small class="muted">{% if item.active %}Active poll{% else %}Poll{% endif %} · closes {{ item.poll.closes_on|date:"j M" }} · {{ item.total }} votes</small>
+          <small class="muted">{% if item.active %}Active poll{% else %}Poll{% endif %} · closes {{ item.poll.closes_on|date:"d M Y" }} · {{ item.total }} votes</small>
         </div>
       </div>
       <p>{{ item.poll.question }}</p>

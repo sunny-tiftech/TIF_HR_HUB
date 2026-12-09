@@ -54,7 +54,7 @@
         <button class="btn {% if next_direction == 'out' %}btn-bad{% endif %}" type="submit">{% if next_direction == "in" %}Web clock-in{% else %}Web clock-out{% endif %}</button>
       </form>
     </div>
-    <p class="muted">{{ today|date:"D, j M Y" }} · Effective {{ worked_label }} · Gross {{ worked_label }}</p>
+    <p class="muted">{{ today|date:"d M Y" }} · Effective {{ worked_label }} · Gross {{ worked_label }}</p>
     <div class="att-links">
       <label for="open-wfh">Work from home</label>
       <label for="open-od">On duty</label>
@@ -106,7 +106,7 @@
         <tbody>
           {% for row in rows %}
             <tr class="att-{{ row.kind }}">
-              <td>{{ row.date|date:"D, j M" }}</td>
+              <td>{{ row.date|date:"d M Y" }}</td>
               <td>
                 {% if row.kind == "week_off" %}<span class="pill">W-off</span> {{ row.label }}
                 {% elif row.kind == "holiday" %}<span class="pill pill-good">Hldy</span> {{ row.label }}
@@ -119,7 +119,7 @@
               <td>{{ row.late|default:"—" }}</td>
               <td class="log-menu">
                 <details>
-                  <summary aria-label="Actions for {{ row.date|date:'j M' }}">···</summary>
+                  <summary aria-label="Actions for {{ row.date|date:"d M Y" }}">···</summary>
                   <div>
                     <button type="button" data-open="reg" data-date="{{ row.date|date:'Y-m-d' }}" data-label="{{ row.date|date:'d M Y' }}">Regularize</button>
                     <button type="button" data-open="wfh" data-date="{{ row.date|date:'Y-m-d' }}" data-label="{{ row.date|date:'d M Y' }}">Apply WFH Request</button>

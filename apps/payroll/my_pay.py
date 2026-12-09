@@ -75,8 +75,7 @@ def fy_months(label):
 
 
 def _plain(value):
-    text = inr(value)
-    return text[1:] if text.startswith("₹") else text
+    return inr(value)
 
 
 def _words(amount):

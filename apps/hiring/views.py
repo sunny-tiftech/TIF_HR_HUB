@@ -199,7 +199,7 @@ def move(request, pk):
 @login_required
 def interviews(request):
     require(request, "hire.view")
-    rows = [{"cells": [plain(i.candidate.full_name), plain(i.round_name), plain(i.interviewer.full_name), plain(timezone.localtime(i.scheduled_at).strftime("%d %b %H:%M")), plain(i.get_mode_display()), plain(i.score or "—"), status(i.status)]} for i in Interview.objects.select_related("candidate", "interviewer")]
+    rows = [{"cells": [plain(i.candidate.full_name), plain(i.round_name), plain(i.interviewer.full_name), plain(timezone.localtime(i.scheduled_at).strftime("%d %b %Y %H:%M")), plain(i.get_mode_display()), plain(i.score or "—"), status(i.status)]} for i in Interview.objects.select_related("candidate", "interviewer")]
     return render_module(request, title="Interviews", nav="hire", crumbs=["Hire", "Interviews"], columns=["Candidate", "Round", "Interviewer", "When", "Mode", "Score", "Status"], rows=rows, intro="Scheduled and completed interviews.")
 
 

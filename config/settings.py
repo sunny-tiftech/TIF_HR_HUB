@@ -110,6 +110,11 @@ LANGUAGE_CODE = "en-in"
 TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
 USE_TZ = True
+FORMAT_MODULE_PATH = ["config.formats"]
+DATE_FORMAT = "d M Y"
+DATETIME_FORMAT = "d M Y H:i"
+SHORT_DATE_FORMAT = "d M Y"
+SHORT_DATETIME_FORMAT = "d M Y H:i"
 
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]

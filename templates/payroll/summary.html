@@ -7,7 +7,7 @@
   <div>
     <span>Payroll summary</span>
     <strong>Last processed cycle</strong>
-    <p>{% if slip %}{{ slip.cycle.start_date|date:"d M" }} – {{ slip.cycle.end_date|date:"d M" }}{% else %}No cycle processed yet{% endif %}</p>
+    <p>{% if slip %}{{ slip.cycle.start_date|date:"d M Y" }} – {{ slip.cycle.end_date|date:"d M Y" }}{% else %}No cycle processed yet{% endif %}</p>
   </div>
   <div>
     <span>Working days</span>
