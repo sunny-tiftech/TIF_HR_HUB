@@ -71,51 +71,66 @@ LEGACY_BODIES = {
     "onboarding_escalation": "{manager}, {task} for {employee} is {days} days overdue (due {due}) and is now escalated to you.",
 }
 
+LABELS = {
+    "probation_reminder": "Probation reminder",
+    "attendance_adjustment": "Attendance adjustment",
+    "remote_work": "Work from home",
+    "exit_initiated": "Exit process",
+    "reportee_assigned": "Reportee assigned",
+    "leave": "Leave decision",
+    "holiday": "Holiday",
+    "announcement": "Announcement",
+    "onboarding_reminder": "Onboarding reminder",
+    "onboarding_escalation": "Onboarding escalation",
+    "password_reset": "Password reset",
+}
+
 SAMPLES = {
     "probation_reminder": {
-        "greeting": "Sunny Rao",
-        "employee": "Ankit Thakur",
-        "link": "https://hr.tiftechnologies.com/org/people/TIF008/",
+        "greeting": "Aisha Khan",
+        "employee": "Harsh Vardhan",
+        "code": "TIF015",
+        "link": "https://hr.tiftechnologies.com/org/people/TIF015/",
         "link_lead": "to see employee details",
     },
     "attendance_adjustment": {
-        "employee": "Lakshay Raheja",
+        "employee": "Kabir Shah",
         "status": "approved",
         "status_title": "Approved",
-        "approver": "Rashika Deswal",
+        "approver": "Aisha Khan",
         "request_type": "Attendance Adjustment",
         "detail_heading": "Attendance Request Details",
         "lines": [
-            ("Date", "14 May 2026"),
+            ("Date", "04 Dec 2026"),
             ("Attendance Request Type", "Attendance Adjustment"),
             ("Status", "Approved"),
-            ("Approved By", "Rashika Deswal"),
-            ("Attendance Note", "missed clock out time"),
+            ("Approved By", "Aisha Khan"),
+            ("Attendance Note", "Forgot to clock out"),
         ],
         "note": "Any penalization that might have happened due to attendance discrepancies (Tracking Policy) will be cancelled and leave will be credited back.",
     },
     "remote_work": {
-        "employee": "Akash Choudhary",
+        "employee": "Neha Reddy",
         "status": "approved",
         "status_title": "Approved",
-        "approver": "Rashika Deswal",
+        "approver": "Aisha Khan",
         "detail_heading": "Attendance Request Details",
         "lines": [
-            ("Duration", "21 May 2026 - 21 May 2026 (1 day)"),
+            ("Duration", "02 Dec 2026 - 02 Dec 2026 (1 day)"),
             ("Attendance Request Type", "Work From Home"),
             ("Status", "Approved"),
-            ("Approved By", "Rashika Deswal"),
-            ("Attendance Note", "Down with fever"),
+            ("Approved By", "Aisha Khan"),
+            ("Attendance Note", "Client visit in Bengaluru"),
         ],
     },
     "exit_initiated": {
-        "employee": "Devansh Sharma",
-        "lines": [("Exit Date", "28 Jun 2026"), ("Assets", "NOT ASSIGNED")],
+        "employee": "Fatima Ali",
+        "lines": [("Exit Date", "15 Dec 2026"), ("Assets", "NOT ASSIGNED")],
     },
     "reportee_assigned": {
-        "greeting": "Sunny Narang",
-        "employee": "Ankit Thakur",
-        "link": "https://hr.tiftechnologies.com/org/people/TIF008/",
+        "greeting": "Aisha Khan",
+        "employee": "Vikram Joshi",
+        "link": "https://hr.tiftechnologies.com/org/people/TIF010/",
         "link_lead": "to see your reportee details",
     },
     "leave": {
@@ -164,6 +179,12 @@ def ensure_templates():
             template.subject = subject
             template.body = body
             template.save(update_fields=["name", "subject", "body", "updated_at"])
+
+
+def brand_logo_src():
+    from django.templatetags.static import static
+
+    return static("brand/logo-lockup.png")
 
 
 def company_signature():
@@ -219,7 +240,10 @@ def letter_html(*, title, greeting, paragraphs, link="", link_lead="", lines=Non
     parts.append(f"<p style=\"margin:28px 0 0;font-size:15px;line-height:1.55;\">Regards,<br>{escape(company)}</p>")
     parts.append("</div>")
     parts.append(
-        "<p style=\"margin:22px 0 0;text-align:center;font-size:22px;font-weight:800;letter-spacing:-0.03em;color:#5b4bd6;\">TIF HR HUB</p>"
+        "<p style=\"margin:22px 0 0;text-align:center;\">"
+        f"<img src=\"{escape(brand_logo_src())}\" alt=\"TIF HR HUB\" width=\"220\" "
+        "style=\"height:auto;max-width:220px;border:0;display:inline-block;\">"
+        "</p>"
     )
     parts.append("</div>")
     return "".join(parts)

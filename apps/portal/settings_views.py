@@ -366,21 +366,25 @@ def emails(request):
     from apps.organization.models import EmailLog, EmailTemplate
 
     ensure_templates()
-    from apps.core.notices import DEFAULTS, preview_letter
+    from apps.core.notices import DEFAULTS, LABELS, preview_letter
 
     if request.method == "POST":
         template = get_object_or_404(EmailTemplate, pk=request.POST.get("template"))
         template.subject = (request.POST.get("subject") or template.subject)[:160]
         template.body = request.POST.get("body") or template.body
         template.save(update_fields=["subject", "body", "updated_at"])
-        messages.success(request, f"{template.name} saved.")
-        return redirect("settings:emails")
+        messages.success(request, f"{LABELS.get(template.code, template.name)} saved.")
+        return redirect(f"{reverse('settings:emails')}?template={template.code}")
     order = list(DEFAULTS)
     templates = sorted(EmailTemplate.objects.all(), key=lambda item: order.index(item.code) if item.code in order else 99)
-    letters = [{"template": item, "preview": preview_letter(item)} for item in templates]
+    selected_code = request.GET.get("template") or (templates[0].code if templates else "")
+    current = next((item for item in templates if item.code == selected_code), templates[0] if templates else None)
+    choices = [{"code": item.code, "label": LABELS.get(item.code, item.name)} for item in templates]
     return render(request, "portal/settings_emails.html", {
         "page_title": "Email templates",
-        "letters": letters,
+        "choices": choices,
+        "selected": current.code if current else "",
+        "letter": {"template": current, "preview": preview_letter(current)} if current else None,
         "logs": EmailLog.objects.all()[:12],
         "crumbs": ["Settings", "Email templates"],
     })

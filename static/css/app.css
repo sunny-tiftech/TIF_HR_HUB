@@ -846,6 +846,8 @@ form.filter-row, form.range-form, form.decide { flex-direction: row; align-items
 .master-screen form.master-form .drawer-pad label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #344054; }
 .master-screen .kra-drawer footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 16px 18px 24px; margin-bottom: 8px; border-top: 1px solid #e6ebf1; }
 .master-screen .kra-drawer footer .btn { align-self: center; box-sizing: border-box; height: 44px; padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; justify-content: center; }
+.mail-picker { flex-direction: row; align-items: flex-end; margin-bottom: 16px; }
+.mail-picker select.input { min-width: min(360px, 100%); }
 .mail-editor { padding: 18px; margin-bottom: 16px; }
 .mail-preview { background: #f7f8fa; border-radius: 12px; overflow: auto; }
 .mail-edit { margin-top: 16px; }
