@@ -4,6 +4,7 @@ from datetime import date, datetime, time, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -48,6 +49,41 @@ def _badge(day):
     return ""
 
 
+def _not_expected(people, today):
+    """People who are not due in: their weekly off, or a holiday on their calendar."""
+    from apps.organization.models import Holiday
+
+    ids = [person.id for person in people]
+    assignments = {}
+    for item in (
+        ShiftAssignment.objects.filter(employee_id__in=ids, effective_from__lte=today)
+        .filter(Q(effective_to__isnull=True) | Q(effective_to__gte=today))
+        .select_related("weekly_off")
+        .prefetch_related("weekly_off__days")
+        .order_by("-effective_from")
+    ):
+        assignments.setdefault(item.employee_id, item)
+    holiday_locations = set()
+    company_holiday = False
+    for holiday in Holiday.objects.filter(holiday_date=today).select_related("calendar"):
+        if holiday.calendar.location_id:
+            holiday_locations.add(holiday.calendar.location_id)
+        else:
+            company_holiday = True
+    off = set()
+    for person in people:
+        if company_holiday or person.location_id in holiday_locations:
+            off.add(person.id)
+            continue
+        assignment = assignments.get(person.id)
+        if assignment is not None:
+            if today.weekday() in {day.weekday for day in assignment.weekly_off.days.all()}:
+                off.add(person.id)
+        elif today.weekday() >= 5:
+            off.add(person.id)
+    return off
+
+
 @login_required
 def summary(request):
     me = current_employee(request.user)
@@ -64,19 +100,22 @@ def summary(request):
     leaves_today = list(LeaveRequest.objects.filter(employee_id__in=ids, status="approved", start_date__lte=today, end_date__gte=today).select_related("employee", "leave_type"))
     on_leave_ids = {item.employee_id for item in leaves_today}
     remote_ids = set(AttendancePunch.objects.filter(employee_id__in=ids, source="remote", punched_at__date=today).values_list("employee_id", flat=True))
-    from apps.organization.models import Holiday
-
-    holiday_ids = set(ids) if Holiday.objects.filter(holiday_date=today).exists() else set()
+    off_ids = _not_expected(people, today)
+    for person in people:
+        day = days.get(person.id)
+        if day and day.status in {AttendanceDay.Status.WEEK_OFF, AttendanceDay.Status.HOLIDAY, AttendanceDay.Status.LEAVE}:
+            off_ids.add(person.id)
     cards = []
     on_time = late = remote_count = wfh = 0
     not_in = []
     for person in people:
         day = days.get(person.id)
-        if person.id in on_leave_ids:
+        away = person.id in on_leave_ids or person.id in off_ids or person.employment_status == "exited"
+        if away:
             badge = ""
         else:
             badge = _badge(day)
-            if badge == "NOT IN YET" and today.weekday() < 5 and person.id not in holiday_ids:
+            if badge == "NOT IN YET":
                 not_in.append({"person": person, "color": AVATAR_COLORS[person.id % len(AVATAR_COLORS)]})
         if day and day.first_in and person.id not in on_leave_ids:
             if day.late_minutes:
