@@ -28,6 +28,7 @@ class JobOpening(TimeStamped):
         CONTRACT = "contract", "Contract"
         INTERN = "intern", "Intern"
 
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     title = models.CharField(max_length=120)
     department = models.ForeignKey("organization.Department", on_delete=models.PROTECT, related_name="jobs")
     location = models.ForeignKey("organization.Location", on_delete=models.PROTECT, related_name="jobs")
@@ -46,6 +47,7 @@ class JobOpening(TimeStamped):
 
 
 class Candidate(TimeStamped):
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     job = models.ForeignKey(JobOpening, null=True, blank=True, on_delete=models.SET_NULL, related_name="candidates")
     stage = models.ForeignKey(PipelineStage, on_delete=models.PROTECT, related_name="candidates")
     full_name = models.CharField(max_length=120)

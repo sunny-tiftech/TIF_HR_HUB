@@ -4,11 +4,13 @@ from apps.core.models import TimeStamped
 
 
 class TicketCategory(models.Model):
-    name = models.CharField(max_length=80, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
     sla_hours = models.PositiveSmallIntegerField(default=24)
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "name"], name="uniq_ticket_category_name")]
 
     def __str__(self):
         return self.name

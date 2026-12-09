@@ -9,8 +9,9 @@ class LeaveType(TimeStamped):
         FEMALE = "female", "Women only"
         MALE = "male", "Men only"
 
-    name = models.CharField(max_length=80, unique=True)
-    code = models.SlugField(max_length=20, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
+    code = models.SlugField(max_length=20)
     is_paid = models.BooleanField(default=True)
     annual_quota = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     color = models.CharField(max_length=7, default="#c4552a")
@@ -21,6 +22,7 @@ class LeaveType(TimeStamped):
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_leave_type_code")]
 
     def __str__(self):
         return self.name

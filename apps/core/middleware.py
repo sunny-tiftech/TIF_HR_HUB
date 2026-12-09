@@ -140,3 +140,26 @@ class PreviewCookieMiddleware:
 
             morsel.output = output
         return response
+
+
+class TenantMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from apps.core.tenancy import activate, activate_platform, deactivate
+
+        user = getattr(request, "user", None)
+        if user is not None and getattr(user, "is_authenticated", False):
+            if user.company_id:
+                activate(user.company_id)
+            elif user.is_superuser:
+                activate_platform()
+            else:
+                activate(0)
+        else:
+            deactivate()
+        try:
+            return self.get_response(request)
+        finally:
+            deactivate()

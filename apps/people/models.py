@@ -38,8 +38,9 @@ class Employee(TimeStamped):
         NON_BINARY = "non_binary", "Non-binary"
         UNDISCLOSED = "undisclosed", "Prefer not to say"
 
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="employees")
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="employee")
-    employee_code = models.CharField(max_length=16, unique=True)
+    employee_code = models.CharField(max_length=16)
     first_name = models.CharField(max_length=80)
     middle_name = models.CharField(max_length=80, blank=True)
     last_name = models.CharField(max_length=80)
@@ -66,6 +67,7 @@ class Employee(TimeStamped):
 
     class Meta:
         ordering = ["employee_code"]
+        constraints = [models.UniqueConstraint(fields=["company", "employee_code"], name="uniq_employee_code")]
 
     def __str__(self):
         return f"{self.employee_code} {self.full_name}"

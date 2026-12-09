@@ -2,9 +2,6 @@ from django.urls import reverse
 
 from apps.core.access import current_employee, data_scope, has_perm, perm_codes
 from apps.core.navigation import NAV
-from apps.organization.models import Company
-
-
 def _href(child):
     url = reverse(child["url"])
     if child.get("query"):
@@ -49,7 +46,28 @@ def shell(request):
     codes = perm_codes(request.user) if request.user.is_authenticated else set()
     scope = data_scope(request.user) if request.user.is_authenticated else "own"
     has_team = bool(employee and employee.direct_reports.exists()) if employee else False
-    company = Company.objects.first() if request.user.is_authenticated else None
+    company = request.user.company if request.user.is_authenticated else None
+    if request.user.is_authenticated and request.user.is_superuser and not request.user.company_id:
+        href = reverse("organization:companies")
+        entry = {
+            "code": "platform",
+            "label": "Organizations",
+            "icon": "org",
+            "href": href,
+            "active": True,
+            "children": [{"label": "Companies", "href": href, "active": True}],
+        }
+        return {
+            "navigation": [entry],
+            "active_module": entry,
+            "company": None,
+            "me": None,
+            "inbox_count": 0,
+            "chat_count": 0,
+            "chat_rows": [],
+            "perm_codes": codes,
+            "can": lambda code: True,
+        }
     navigation = []
     active = None
     for item in NAV:

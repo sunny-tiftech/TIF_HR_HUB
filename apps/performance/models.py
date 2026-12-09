@@ -65,6 +65,7 @@ class ReviewCycle(TimeStamped):
         RELEASED = "released", "Released"
         CLOSED = "closed", "Closed"
 
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     name = models.CharField(max_length=120)
     start_date = models.DateField()
     end_date = models.DateField()
@@ -197,11 +198,13 @@ class PlanTask(models.Model):
 
 
 class Skill(models.Model):
-    name = models.CharField(max_length=80, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
     category = models.CharField(max_length=60)
 
     class Meta:
         ordering = ["category", "name"]
+        constraints = [models.UniqueConstraint(fields=["company", "name"], name="uniq_skill_name")]
 
 
 class CompetencyRequest(TimeStamped):

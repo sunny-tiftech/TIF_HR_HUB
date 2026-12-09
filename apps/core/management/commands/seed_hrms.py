@@ -151,13 +151,18 @@ class Command(BaseCommand):
             call_command("flush", interactive=False)
         self.build()
         from apps.chat.services import ensure_sample
+        from apps.core.tenancy import deactivate
 
         ensure_sample()
+        deactivate()
+        if not User.objects.filter(email="platform@hrms.local").exists():
+            User.objects.create_superuser("platform@hrms.local", password="Platform@123", first_name="Platform", last_name="Admin")
         self.stdout.write(self.style.SUCCESS("TIF People is ready. Sign in as sunny@tiftechnologies.com / Welcome@123"))
 
     def build(self):
         company = Company.objects.create(
             name="TIF Technologies",
+            code="tif-technologies",
             legal_name="TIF Technologies Private Limited",
             cin="U72900TG2016PTC109441",
             pan="AAGCT1234F",
@@ -172,6 +177,9 @@ class Command(BaseCommand):
             postal_code="500081",
             founded_on=date(2016, 11, 11),
         )
+        from apps.core.tenancy import activate
+
+        activate(company.id)
         units = {code: BusinessUnit.objects.create(name=name, code=code, head_name=head) for code, name, head in [
             ("PROD", "Product", "Arjun Deshmukh"),
             ("GTM", "Go to market", "Lakshmi Menon"),
@@ -292,7 +300,8 @@ class Command(BaseCommand):
             user = User.objects.create_user(email, password=PASSWORD, first_name=first, last_name=last)
             user.is_staff = staff
             user.is_superuser = superuser
-            user.save(update_fields=["is_staff", "is_superuser"])
+            user.company = company
+            user.save(update_fields=["is_staff", "is_superuser", "company"])
             UserRole.objects.create(user=user, role=role_objs[role])
             employee = Employee.objects.create(
                 user=user, employee_code=code, first_name=first, last_name=last, work_email=email,

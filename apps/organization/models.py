@@ -5,7 +5,9 @@ from apps.core.models import TimeStamped
 
 class Company(TimeStamped):
     name = models.CharField(max_length=160)
+    code = models.SlugField(max_length=40, unique=True, null=True, blank=True)
     legal_name = models.CharField(max_length=200)
+    is_active = models.BooleanField(default=True)
     cin = models.CharField(max_length=21, blank=True)
     pan = models.CharField(max_length=10, blank=True)
     tan = models.CharField(max_length=10, blank=True)
@@ -27,44 +29,51 @@ class Company(TimeStamped):
 
 
 class BusinessUnit(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
-    code = models.CharField(max_length=16, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
+    code = models.CharField(max_length=16)
     head_name = models.CharField(max_length=120, blank=True)
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_business_unit_code")]
 
     def __str__(self):
         return self.name
 
 
 class Department(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
-    code = models.CharField(max_length=16, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
+    code = models.CharField(max_length=16)
     business_unit = models.ForeignKey(BusinessUnit, on_delete=models.PROTECT, related_name="departments")
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="children")
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_department_code")]
 
     def __str__(self):
         return self.name
 
 
 class Designation(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
     band = models.CharField(max_length=20, blank=True)
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "name"], name="uniq_designation_name")]
 
     def __str__(self):
         return self.name
 
 
 class Location(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
-    code = models.CharField(max_length=16, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
+    code = models.CharField(max_length=16)
     city = models.CharField(max_length=80)
     state = models.CharField(max_length=80)
     country = models.CharField(max_length=80, default="India")
@@ -74,30 +83,34 @@ class Location(TimeStamped):
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_location_code")]
 
     def __str__(self):
         return self.name
 
 
 class CostCenter(TimeStamped):
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     name = models.CharField(max_length=80)
-    code = models.CharField(max_length=16, unique=True)
+    code = models.CharField(max_length=16)
 
     class Meta:
         ordering = ["code"]
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_cost_center_code")]
 
     def __str__(self):
         return f"{self.code} · {self.name}"
 
 
 class HolidayCalendar(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
     location = models.ForeignKey(Location, null=True, blank=True, on_delete=models.SET_NULL, related_name="calendars")
     year = models.PositiveSmallIntegerField()
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["name", "year"], name="uniq_holiday_calendar_year")
+            models.UniqueConstraint(fields=["company", "name", "year"], name="uniq_holiday_calendar_year")
         ]
 
     def __str__(self):
@@ -105,13 +118,15 @@ class HolidayCalendar(TimeStamped):
 
 
 class EmailTemplate(TimeStamped):
-    code = models.SlugField(max_length=40, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    code = models.SlugField(max_length=40)
     name = models.CharField(max_length=80)
     subject = models.CharField(max_length=160)
     body = models.TextField()
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_email_template_code")]
 
     def __str__(self):
         return self.name
@@ -145,8 +160,9 @@ class Holiday(TimeStamped):
 
 
 class Shift(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
-    code = models.CharField(max_length=16, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
+    code = models.CharField(max_length=16)
     start_time = models.TimeField()
     end_time = models.TimeField()
     break_minutes = models.PositiveSmallIntegerField(default=60)
@@ -155,13 +171,18 @@ class Shift(TimeStamped):
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_shift_code")]
 
     def __str__(self):
         return self.name
 
 
 class WeeklyOffPattern(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["company", "name"], name="uniq_weekly_off_name")]
 
     def __str__(self):
         return self.name
@@ -178,7 +199,8 @@ class WeeklyOffDay(models.Model):
 
 
 class PenalizationPolicy(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
     late_grace_minutes = models.PositiveSmallIntegerField(default=10)
     late_incidents_before_lop = models.PositiveSmallIntegerField(default=3)
     lop_days = models.DecimalField(max_digits=4, decimal_places=2, default=0.5)
@@ -189,7 +211,8 @@ class PenalizationPolicy(TimeStamped):
 
 
 class OvertimePolicy(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
     multiplier = models.DecimalField(max_digits=4, decimal_places=2, default=1.5)
     minimum_minutes = models.PositiveSmallIntegerField(default=30)
     is_default = models.BooleanField(default=False)
@@ -199,6 +222,7 @@ class OvertimePolicy(TimeStamped):
 
 
 class CaptureSetting(TimeStamped):
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     web_clock_enabled = models.BooleanField(default=True)
     remote_clock_enabled = models.BooleanField(default=True)
     require_remote_note = models.BooleanField(default=True)
@@ -209,6 +233,7 @@ class CaptureSetting(TimeStamped):
 
 
 class CompanyDocument(TimeStamped):
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     title = models.CharField(max_length=160)
     category = models.CharField(max_length=60)
     description = models.TextField(blank=True)

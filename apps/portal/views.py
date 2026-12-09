@@ -26,6 +26,8 @@ WELCOME_PROMPTS = [
 
 @login_required
 def home(request):
+    if request.user.is_superuser and not request.user.company_id:
+        return redirect("organization:companies")
     me = current_employee(request.user)
     today = timezone.localdate()
     punches = []

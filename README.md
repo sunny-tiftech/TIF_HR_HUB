@@ -33,11 +33,12 @@ Open http://127.0.0.1:8747
 
 | Person | Email | What they see |
 | --- | --- | --- |
-| Sunny Rao, HR admin | sunny@tiftechnologies.com | Every menu |
+| Platform super admin | platform@hrms.local | Organizations only. Password `Platform@123` |
+| Sunny Rao, TIF Technologies admin | sunny@tiftechnologies.com | Every menu for TIF Technologies |
 | Aisha Khan, engineering manager | aisha.khan@tiftechnologies.com | Team approvals, no payroll run |
 | Kabir Shah, employee | kabir.shah@tiftechnologies.com | Me, inbox, directory |
 
-Password for every sample login: `Welcome@123`
+Password for the sample people: `Welcome@123`. A legal-entity login is bound to one organization. The platform login has no organization; it creates organizations and their first admin. Existing rows are attached to TIF Technologies by `python manage.py migrate`, and the same data change is in `scripts/link_tif_technologies.sql`.
 
 ## Mail
 

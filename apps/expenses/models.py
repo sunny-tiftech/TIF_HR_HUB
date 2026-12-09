@@ -4,11 +4,13 @@ from apps.core.models import TimeStamped
 
 
 class ExpenseCategory(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
-    code = models.SlugField(max_length=30, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
+    code = models.SlugField(max_length=30)
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_expense_category_code")]
 
     def __str__(self):
         return self.name

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "includes/page_head.html" %}
+<section class="card">
+  <h2 class="serif">New organization</h2>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    <label>Organization name <input class="input" name="name" required placeholder="ABC Pvt Ltd"></label>
+    <label>Code <input class="input" name="code" required placeholder="abc" pattern="[a-z0-9-]{2,40}" title="Lower case letters, numbers, and hyphens"></label>
+    <label>Legal name <input class="input" name="legal_name" placeholder="ABC Private Limited"></label>
+    <label>Admin first name <input class="input" name="admin_first" required></label>
+    <label>Admin last name <input class="input" name="admin_last" required></label>
+    <label>Admin email <input class="input" type="email" name="admin_email" required placeholder="admin@abc.com"></label>
+    <label>Admin password <input class="input" type="text" name="password" required minlength="8" autocomplete="off"></label>
+    <button class="btn" type="submit">Create organization and login</button>
+  </form>
+</section>
+<section class="card">
+  <h2 class="serif">Organizations</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Organization</th><th>Code</th><th>People</th><th>Admin login</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.company.name }}<small>{{ row.company.legal_name }}</small></td>
+          <td>{{ row.company.code }}</td>
+          <td>{{ row.people }}</td>
+          <td>{% if row.admin %}{{ row.admin.email }}{% else %}—{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td class="empty" colspan="4">No organizations yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

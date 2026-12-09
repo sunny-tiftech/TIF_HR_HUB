@@ -24,6 +24,7 @@ urlpatterns = [
     path("me/", include("apps.portal.me_urls")),
     path("team/", include("apps.portal.team_urls")),
     path("org/", include("apps.people.urls")),
+    path("platform/", include("apps.organization.urls")),
     path("time/", include("apps.attendance.urls")),
     path("leave/", include("apps.leave.urls")),
     path("payroll/", include("apps.payroll.urls")),

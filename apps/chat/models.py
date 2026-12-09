@@ -4,10 +4,12 @@ from apps.core.models import TimeStamped
 
 
 class Conversation(TimeStamped):
-    pair_key = models.CharField(max_length=40, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    pair_key = models.CharField(max_length=80)
 
     class Meta:
         ordering = ["-updated_at"]
+        constraints = [models.UniqueConstraint(fields=["company", "pair_key"], name="uniq_conversation_pair")]
 
     def __str__(self):
         return self.pair_key

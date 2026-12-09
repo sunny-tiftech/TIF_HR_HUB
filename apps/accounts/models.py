@@ -23,6 +23,7 @@ class HrmsUserManager(UserManager):
 
 class User(AbstractUser):
     email = models.EmailField(unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="logins")
     objects = HrmsUserManager()
 
     USERNAME_FIELD = "email"

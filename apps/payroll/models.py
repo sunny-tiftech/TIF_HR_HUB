@@ -11,7 +11,8 @@ class SalaryComponent(TimeStamped):
         EMPLOYER = "employer", "Employer contribution"
         REIMBURSEMENT = "reimbursement", "Reimbursement"
 
-    code = models.SlugField(max_length=30, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    code = models.SlugField(max_length=30)
     name = models.CharField(max_length=80)
     kind = models.CharField(max_length=20, choices=Kind.choices)
     is_taxable = models.BooleanField(default=True)
@@ -19,15 +20,20 @@ class SalaryComponent(TimeStamped):
 
     class Meta:
         ordering = ["display_order", "name"]
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_salary_component_code")]
 
     def __str__(self):
         return self.name
 
 
 class SalaryStructure(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["company", "name"], name="uniq_salary_structure_name")]
 
     def __str__(self):
         return self.name
@@ -47,16 +53,21 @@ class SalaryStructureLine(models.Model):
 
 
 class PayGroup(TimeStamped):
-    name = models.CharField(max_length=80, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=80)
     state_for_pt = models.CharField(max_length=80, default="Telangana")
     fixed_working_days = models.PositiveSmallIntegerField(null=True, blank=True)
     is_default = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["company", "name"], name="uniq_pay_group_name")]
 
     def __str__(self):
         return self.name
 
 
 class ProfessionalTaxSlab(models.Model):
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     state = models.CharField(max_length=80)
     min_gross = models.DecimalField(max_digits=12, decimal_places=2)
     max_gross = models.DecimalField(max_digits=12, decimal_places=2)
@@ -67,6 +78,7 @@ class ProfessionalTaxSlab(models.Model):
 
 
 class IncomeTaxSlab(models.Model):
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     regime = models.CharField(max_length=20, default="new")
     fiscal_year = models.CharField(max_length=9)
     upto_amount = models.DecimalField(max_digits=14, decimal_places=2)
@@ -78,6 +90,7 @@ class IncomeTaxSlab(models.Model):
 
 
 class StatutoryConfig(TimeStamped):
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     pf_employee_percent = models.DecimalField(max_digits=5, decimal_places=2, default=12)
     pf_wage_ceiling = models.DecimalField(max_digits=12, decimal_places=2, default=15000)
     esi_employee_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0.75)

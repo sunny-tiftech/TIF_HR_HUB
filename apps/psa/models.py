@@ -4,10 +4,14 @@ from apps.core.models import TimeStamped
 
 
 class Client(TimeStamped):
-    name = models.CharField(max_length=120, unique=True)
-    code = models.CharField(max_length=16, unique=True)
+    company = models.ForeignKey("organization.Company", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=120)
+    code = models.CharField(max_length=16)
     contact_name = models.CharField(max_length=120, blank=True)
     contact_email = models.EmailField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["company", "code"], name="uniq_client_code")]
 
     def __str__(self):
         return self.name
