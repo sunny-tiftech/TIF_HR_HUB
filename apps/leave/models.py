@@ -4,6 +4,11 @@ from apps.core.models import TimeStamped
 
 
 class LeaveType(TimeStamped):
+    class Eligibility(models.TextChoices):
+        ALL = "all", "Everyone"
+        FEMALE = "female", "Women only"
+        MALE = "male", "Men only"
+
     name = models.CharField(max_length=80, unique=True)
     code = models.SlugField(max_length=20, unique=True)
     is_paid = models.BooleanField(default=True)
@@ -12,6 +17,7 @@ class LeaveType(TimeStamped):
     allow_half_day = models.BooleanField(default=True)
     requires_approval = models.BooleanField(default=True)
     policy_summary = models.TextField(blank=True)
+    eligible_gender = models.CharField(max_length=20, choices=Eligibility.choices, default=Eligibility.ALL)
 
     class Meta:
         ordering = ["name"]

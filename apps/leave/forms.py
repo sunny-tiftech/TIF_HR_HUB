@@ -17,16 +17,14 @@ class LeaveApplyForm(StyledForm):
 
     def __init__(self, *args, employee=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from apps.leave.services import ensure_statutory_types
+        from apps.leave.services import is_eligible, sync_statutory_leave
 
-        ensure_statutory_types()
-        codes = ["casual", "paid", "sick", "unpaid", "comp_off"]
-        gender = getattr(employee, "gender", "")
-        if gender == "female":
-            codes.append("maternity")
-        elif gender == "male":
-            codes.append("paternity")
-        self.fields["leave_type"].queryset = LeaveType.objects.filter(code__in=codes).order_by("name")
+        sync_statutory_leave()
+        codes = ["casual", "paid", "sick", "unpaid", "comp_off", "maternity", "paternity"]
+        queryset = LeaveType.objects.filter(code__in=codes).order_by("name")
+        if employee is not None:
+            queryset = queryset.filter(pk__in=[item.pk for item in queryset if is_eligible(employee, item)])
+        self.fields["leave_type"].queryset = queryset
 
     def clean_reason(self):
         reason = (self.cleaned_data.get("reason") or "").strip()

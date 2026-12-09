@@ -57,12 +57,17 @@ def _yes(value):
 
 
 def _credit_type(leave_type, year):
+    from apps.leave.services import is_eligible
+
+    opening = 0 if leave_type.code == "comp_off" else leave_type.annual_quota
     for employee in Employee.objects.exclude(employment_status=Employee.Status.EXITED):
+        if not is_eligible(employee, leave_type):
+            continue
         LeaveBalance.objects.get_or_create(
             employee=employee,
             leave_type=leave_type,
             year=year,
-            defaults={"opening": leave_type.annual_quota, "accrued": 0},
+            defaults={"opening": opening, "accrued": 0},
         )
 
 
@@ -70,6 +75,9 @@ def _credit_type(leave_type, year):
 def leave(request):
     require(request, "settings.manage")
     tabs, current = qtabs(request, "settings:leave", [("types", "Leave types"), ("counts", "Leave counts"), ("policy", "Policies")], "types")
+    from apps.leave.services import sync_statutory_leave
+
+    sync_statutory_leave()
     year = timezone.localdate().year
     types = list(LeaveType.objects.all())
     editing = None

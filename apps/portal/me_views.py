@@ -170,16 +170,12 @@ def _wfh_left(employee, today):
 
 
 def _leave_choices(employee):
-    from apps.leave.services import ensure_statutory_types
+    from apps.leave.services import is_eligible, sync_statutory_leave
 
-    ensure_statutory_types()
-    codes = ["casual", "paid", "sick", "unpaid", "comp_off"]
-    gender = getattr(employee, "gender", "")
-    if gender == "female":
-        codes.append("maternity")
-    elif gender == "male":
-        codes.append("paternity")
-    return LeaveType.objects.filter(code__in=codes).order_by("name")
+    sync_statutory_leave()
+    codes = ["casual", "paid", "sick", "unpaid", "comp_off", "maternity", "paternity"]
+    types = list(LeaveType.objects.filter(code__in=codes).order_by("name"))
+    return [item for item in types if employee is None or is_eligible(employee, item)]
 
 
 def _span_stats(people, start, end):
@@ -256,6 +252,9 @@ from apps.leave.policy_copy import LEAVE_POLICY, LEGEND
 
 
 def _leave_board(employee, year):
+    from apps.leave.services import is_eligible, sync_statutory_leave
+
+    sync_statutory_leave()
     balances = list(LeaveBalance.objects.filter(employee=employee, year=year).select_related("leave_type"))
     by_code = {row.leave_type.code: row for row in balances}
     requests = list(LeaveRequest.objects.filter(employee=employee, start_date__year=year).select_related("leave_type", "approver"))
@@ -270,12 +269,12 @@ def _leave_board(employee, year):
             months[cursor.month - 1] += 1
             cursor += timedelta(days=1)
     cards = []
-    for code in ("casual", "paid", "sick", "unpaid"):
+    for code in ("casual", "paid", "sick", "unpaid", "maternity", "paternity", "comp_off"):
         row = by_code.get(code)
         leave_type = row.leave_type if row else None
         if leave_type is None:
             leave_type = LeaveType.objects.filter(code=code).first()
-        if leave_type is None:
+        if leave_type is None or not is_eligible(employee, leave_type):
             continue
         quota = leave_type.annual_quota or 0
         available = row.available if row else 0
@@ -291,9 +290,10 @@ def _leave_board(employee, year):
             "opening": opening,
             "quota": quota,
             "percent": max(0, min(100, percent)),
-            "has_balance": row is not None and quota,
+            "has_balance": row is not None,
         })
-    others = [row for row in balances if row.leave_type.code not in {"casual", "paid", "sick", "unpaid"}]
+    shown = {card["type"].code for card in cards}
+    others = [row for row in balances if row.leave_type.code not in shown]
     consumed = [{"name": row.leave_type.name, "used": row.used, "color": row.leave_type.color} for row in balances if row.used]
     return {
         "year": year,

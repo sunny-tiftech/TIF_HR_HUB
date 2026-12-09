@@ -254,8 +254,16 @@ class Command(BaseCommand):
         ProfessionalTaxSlab.objects.create(state="Telangana", min_gross=20000.01, max_gross=99999999, monthly_tax=200)
 
         leave_types = {}
-        for code, name, quota, paid, color in [("casual", "Casual Leave", 8, True, "#c4552a"), ("paid", "Paid Leave", 18, True, "#1d6b45"), ("paternity", "Paternity Leave", 5, True, "#7dae2f"), ("sick", "Sick Leave", 7, True, "#3aa6c9"), ("unpaid", "Unpaid Leave", 0, False, "#9d2430")]:
-            leave_types[code] = LeaveType.objects.create(name=name, code=code, annual_quota=quota, is_paid=paid, color=color)
+        for code, name, quota, paid, color, eligibility in [
+            ("casual", "Casual Leave", 8, True, "#c4552a", "all"),
+            ("paid", "Paid Leave", 18, True, "#1d6b45", "all"),
+            ("maternity", "Maternity Leave", 182, True, "#9b4d96", "female"),
+            ("paternity", "Paternity Leave", 5, True, "#7dae2f", "male"),
+            ("comp_off", "Comp-off", 0, True, "#5b4bd6", "all"),
+            ("sick", "Sick Leave", 7, True, "#3aa6c9", "all"),
+            ("unpaid", "Unpaid Leave", 0, False, "#9d2430", "all"),
+        ]:
+            leave_types[code] = LeaveType.objects.create(name=name, code=code, annual_quota=quota, is_paid=paid, color=color, eligible_gender=eligibility, allow_half_day=code != "maternity")
         for code, name, expiry in [("pan", "PAN", False), ("aadhaar", "Aadhaar", False), ("offer", "Offer letter", False), ("education", "Education", False)]:
             DocumentType.objects.create(code=code, name=name, requires_expiry=expiry)
 
@@ -288,7 +296,7 @@ class Command(BaseCommand):
             UserRole.objects.create(user=user, role=role_objs[role])
             employee = Employee.objects.create(
                 user=user, employee_code=code, first_name=first, last_name=last, work_email=email,
-                phone=f"+91 98{code[-3:]}00{code[-2:]}", gender=Employee.Gender.UNDISCLOSED, date_of_birth=dob,
+                phone=f"+91 98{code[-3:]}00{code[-2:]}", gender={"TIF001": "female", "TIF002": "male", "TIF003": "male", "TIF004": "male", "TIF005": "female", "TIF006": "male", "TIF007": "female", "TIF008": "male", "TIF009": "female", "TIF010": "male", "TIF011": "female", "TIF012": "male", "TIF013": "female", "TIF014": "female", "TIF015": "male", "TIF016": "female", "TIF017": "male"}.get(code, Employee.Gender.UNDISCLOSED), date_of_birth=dob,
                 date_of_joining=doj, date_of_exit=date(2026, 10, 31) if code == "TIF017" else None,
                 employment_status=status, employment_type=kind, department=depts[dept], designation=titles[title],
                 location=locs[loc], business_unit=units[unit], cost_center=costs[cost],
@@ -304,7 +312,10 @@ class Command(BaseCommand):
             for leave_code, leave_type in leave_types.items():
                 if not leave_type.is_paid:
                     continue
-                LeaveBalance.objects.create(employee=employee, leave_type=leave_type, year=2026, opening=leave_type.annual_quota)
+                if leave_type.eligible_gender != "all" and leave_type.eligible_gender != employee.gender:
+                    continue
+                opening = 0 if leave_code == "comp_off" else leave_type.annual_quota
+                LeaveBalance.objects.create(employee=employee, leave_type=leave_type, year=2026, opening=opening)
         for row in roster:
             if row[10]:
                 person = employees[row[0]]

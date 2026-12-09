@@ -14,19 +14,50 @@ from apps.core.money import dmy
 from apps.core.present import plain, render_module, status
 from apps.leave.forms import LeaveApplyForm
 from apps.leave.models import CompOffCredit, LeaveBalance, LeaveRequest, LeaveType
-from apps.leave.services import apply_leave, decide_leave
+from apps.leave.services import apply_leave, decide_leave, sync_statutory_leave
+
+
+def _quota_label(item):
+    quota = format(item.annual_quota, "f").rstrip("0").rstrip(".") or "0"
+    if item.code == "maternity":
+        return f"{quota} days (26 weeks)"
+    if item.code == "comp_off":
+        return "Granted days only"
+    return f"{quota} days"
 
 
 @login_required
 def types(request):
     require(request, "attendance.manage")
-    rows = [{"cells": [plain(item.name), plain(item.code), plain(item.annual_quota), status("paid" if item.is_paid else "unpaid"), status("active" if item.allow_half_day else "closed")]} for item in LeaveType.objects.all()]
-    return render_module(request, title="Leave types", nav="time", crumbs=["Time", "Leave types"], columns=["Type", "Code", "Annual quota", "Paid", "Half day"], rows=rows, intro="Leave types and the yearly quota credited to balances. Add or change a type from Settings.", actions=[{"label": "Define leave types", "href": reverse("settings:leave")}])
+    sync_statutory_leave()
+    policy = reverse("me:leave") + "?tab=policy"
+    rows = []
+    for item in LeaveType.objects.all():
+        rows.append({"cells": [
+            plain(item.name, f"{policy}&type={item.code}"),
+            plain(item.code),
+            plain(_quota_label(item)),
+            status("paid" if item.is_paid else "unpaid"),
+            status("active" if item.allow_half_day else "closed"),
+            plain(item.get_eligible_gender_display()),
+            plain("Policy", f"{policy}&type={item.code}"),
+        ]})
+    return render_module(
+        request,
+        title="Leave types",
+        nav="time",
+        crumbs=["Time", "Leave types"],
+        columns=["Type", "Code", "Annual quota", "Paid", "Half day", "Eligibility", "Policy"],
+        rows=rows,
+        intro="Maternity leave is 26 weeks for women. Paternity leave is for men. Comp-off days appear on the balance only after HR grants them.",
+        actions=[{"label": "Leave policy", "href": policy}, {"label": "Define leave types", "href": reverse("settings:leave")}],
+    )
 
 
 @login_required
 def balances(request):
     require(request, "attendance.manage")
+    sync_statutory_leave()
     year = timezone.localdate().year
     rows = []
     for bal in LeaveBalance.objects.filter(year=year).select_related("employee", "leave_type"):
@@ -86,6 +117,7 @@ def decide(request, pk):
 @login_required
 def grant(request):
     require(request, "leave.manage")
+    sync_statutory_leave()
     if request.method == "POST":
         from apps.people.models import Employee
 

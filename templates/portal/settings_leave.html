@@ -59,7 +59,7 @@
       <label>Policy summary
         <textarea class="input" name="policy_summary" rows="6">{{ chosen.policy_summary }}</textarea>
       </label>
-      <p class="muted">Employees see this summary on Me → Leave → Policy. Leave the summary blank to keep the detailed company policy for Casual, Paid, Paternity, Sick, and Unpaid leave.</p>
+      <p class="muted">Employees see this summary on Me → Leave → Policy. Maternity leave is 26 weeks for women. Paternity leave is for men. Comp-off grows only when days are granted.</p>
       <button class="btn" type="submit">Save policy</button>
     </form>
   {% else %}
@@ -105,16 +105,17 @@
   </form>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Type</th><th>Code</th><th>Yearly count</th><th>Paid</th><th>Half day</th><th></th></tr></thead>
+      <thead><tr><th>Type</th><th>Code</th><th>Yearly count</th><th>Eligibility</th><th>Paid</th><th>Half day</th><th></th></tr></thead>
       <tbody>
         {% for item in types %}
           <tr>
             <td>{{ item.name }}</td>
             <td>{{ item.code }}</td>
-            <td>{{ item.annual_quota }}</td>
+            <td>{% if item.code == "maternity" %}{{ item.annual_quota }} days (26 weeks){% elif item.code == "comp_off" %}Granted days only{% else %}{{ item.annual_quota }}{% endif %}</td>
+            <td>{{ item.get_eligible_gender_display }}</td>
             <td>{% if item.is_paid %}Paid{% else %}Unpaid{% endif %}</td>
             <td>{% if item.allow_half_day %}Allowed{% else %}Full day{% endif %}</td>
-            <td><a href="?tab=types&amp;edit={{ item.pk }}">Edit</a></td>
+            <td><a href="?tab=policy&amp;type={{ item.code }}">Policy</a> · <a href="?tab=types&amp;edit={{ item.pk }}">Edit</a></td>
           </tr>
         {% endfor %}
       </tbody>
