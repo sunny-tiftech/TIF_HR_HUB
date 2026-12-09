@@ -31,14 +31,18 @@ python manage.py runserver 0.0.0.0:8747
 
 Open http://127.0.0.1:8747
 
-| Person | Email | What they see |
-| --- | --- | --- |
-| Platform super admin | platform@hrms.local | Organizations only. Password `Platform@123` |
-| Sunny Rao, TIF Technologies admin | sunny@tiftechnologies.com | Every menu for TIF Technologies |
-| Aisha Khan, engineering manager | aisha.khan@tiftechnologies.com | Team approvals, no payroll run |
-| Kabir Shah, employee | kabir.shah@tiftechnologies.com | Me, inbox, directory |
+| Person | Email | Role | What they see |
+| --- | --- | --- | --- |
+| Platform super admin | platform@hrms.local | Platform | Organizations only. Password `Platform@123` |
+| Sunny Rao | sunny@tiftechnologies.com | Global Admin | Every menu for TIF Technologies |
+| Meera Iyer | meera.iyer@tiftechnologies.com | Executive | People, payroll view, performance, hiring, reports |
+| Rohan Gupta | rohan.gupta@tiftechnologies.com | HR Manager | People, leave, attendance, hiring, settings. No payroll run |
+| Priya Nair | priya.nair@tiftechnologies.com | Payroll Admin | Payroll run and settings |
+| Dev Patel | dev.patel@tiftechnologies.com | Finance | Expenses, payroll view, reports |
+| Aisha Khan | aisha.khan@tiftechnologies.com | Manager | Her team, approvals, no payroll run |
+| Kabir Shah | kabir.shah@tiftechnologies.com | Employee | Me, inbox, directory |
 
-Password for the sample people: `Welcome@123`. A legal-entity login is bound to one organization. The platform login has no organization; it creates organizations and their first admin. Existing rows are attached to TIF Technologies by `python manage.py migrate`, and the same data change is in `scripts/link_tif_technologies.sql`.
+Password for the sample people: `Welcome@123`. Settings → Users adds a login and changes its role. A legal-entity login is bound to one organization. The platform login has no organization; it creates organizations and their first admin. Existing rows are attached to TIF Technologies by `python manage.py migrate`, and the same data change is in `scripts/link_tif_technologies.sql`.
 
 ## Mail
 

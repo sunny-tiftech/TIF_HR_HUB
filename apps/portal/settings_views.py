@@ -1,13 +1,15 @@
 from decimal import Decimal
 
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.accounts.models import Permission, Role, UserRole
+from apps.accounts.models import Permission, Role, User, UserRole
+from apps.core.tenancy import bypass_tenant
 from apps.core.access import require
 from apps.core.present import plain, qtabs, render_module, status
 from apps.leave.models import LeaveBalance, LeaveType
@@ -40,16 +42,126 @@ def roles(request):
     return render(request, "portal/settings_roles.html", {"page_title": "Roles & permissions", "matrix": matrix, "permissions": permissions, "crumbs": ["Settings", "Roles"]})
 
 
+def _user_rows():
+    rows = []
+    users = User.objects.prefetch_related("user_roles__role").order_by("email")
+    for user in users:
+        roles = [link.role for link in user.user_roles.all()]
+        employee = getattr(user, "employee", None)
+        rows.append({
+            "user": user,
+            "name": user.get_full_name() or "—",
+            "role": ", ".join(role.name for role in roles) or "—",
+            "role_id": roles[0].pk if roles else "",
+            "employee": employee.employee_code if employee else "",
+            "active": user.is_active,
+        })
+    return rows
+
+
 @login_required
 def users(request):
     require(request, "settings.manage")
     from apps.people.services import close_finished_exits
 
     close_finished_exits()
-    rows = []
-    for link in UserRole.objects.select_related("user", "role").order_by("user__email", "role__name"):
-        rows.append({"cells": [plain(link.user.email), plain(link.user.get_full_name() or "—"), plain(link.role.name), status("active" if link.user.is_active else "closed")]})
-    return render_module(request, title="Users", nav="settings", crumbs=["Settings", "Users"], columns=["Email", "Name", "Role", "Status"], rows=rows, intro="Logins and the roles attached to them. A person can hold more than one role.")
+    company = request.user.company
+    roles = list(Role.objects.order_by("name"))
+    editing = None
+    if request.GET.get("edit"):
+        editing = User.objects.filter(pk=request.GET.get("edit")).first()
+    if request.method == "POST":
+        user_id = (request.POST.get("id") or "").strip()
+        editing = User.objects.filter(pk=user_id).first() if user_id else None
+        first = (request.POST.get("first_name") or "").strip()
+        last = (request.POST.get("last_name") or "").strip()
+        email = (request.POST.get("email") or "").strip().lower()
+        password = request.POST.get("password") or ""
+        role = Role.objects.filter(pk=request.POST.get("role")).first()
+        active = request.POST.get("is_active") == "yes"
+        problems = []
+        if not first or not last:
+            problems.append("First name and last name are required.")
+        if not email:
+            problems.append("Email is required.")
+        if editing is None and len(password) < 8:
+            problems.append("The password needs at least 8 characters.")
+        if editing is not None and password and len(password) < 8:
+            problems.append("A new password needs at least 8 characters.")
+        if role is None:
+            problems.append("Choose a role.")
+        if company is None:
+            problems.append("This login is not attached to an organization.")
+        if editing is not None and editing.pk == request.user.pk and not active:
+            problems.append("You can't deactivate the login you are using.")
+        if editing is not None and editing.pk == request.user.pk and role is not None:
+            own = UserRole.objects.filter(user=editing).values_list("role_id", flat=True)
+            if role.pk not in own:
+                problems.append("You can't change your own role.")
+        if email:
+            with bypass_tenant():
+                if User.objects.filter(email__iexact=email).exclude(pk=getattr(editing, "pk", None)).exists():
+                    problems.append("That email already has a login.")
+                elif Employee.objects.filter(work_email__iexact=email).exclude(user=editing).exists():
+                    problems.append("That email already belongs to someone in the directory.")
+        posted = {
+            "first_name": first,
+            "last_name": last,
+            "email": email,
+            "role": request.POST.get("role") or "",
+            "is_active": "yes" if active else "no",
+        }
+        if problems:
+            for problem in problems:
+                messages.error(request, problem)
+        else:
+            with transaction.atomic():
+                if editing is None:
+                    editing = User.objects.create_user(email, password=password, first_name=first, last_name=last)
+                    editing.company = company
+                    editing.is_active = active
+                    editing.save(update_fields=["company", "is_active"])
+                    UserRole.objects.create(user=editing, role=role)
+                    messages.success(request, f"{email} can sign in with the {role.name} role.")
+                else:
+                    editing.first_name = first
+                    editing.last_name = last
+                    editing.email = email
+                    editing.username = email
+                    editing.is_active = active
+                    if password:
+                        editing.set_password(password)
+                    editing.save()
+                    employee = getattr(editing, "employee", None)
+                    if employee is not None:
+                        employee.first_name = first
+                        employee.last_name = last
+                        employee.work_email = email
+                        employee.save(update_fields=["first_name", "last_name", "work_email", "updated_at"])
+                    UserRole.objects.filter(user=editing).exclude(role=role).delete()
+                    UserRole.objects.get_or_create(user=editing, role=role)
+                    if password and editing.pk == request.user.pk:
+                        update_session_auth_hash(request, editing)
+                    messages.success(request, f"{email} now has the {role.name} role.")
+            return redirect("settings:users")
+    else:
+        posted = None
+    current_role = ""
+    if posted is not None:
+        current_role = int(posted["role"]) if str(posted["role"]).isdigit() else ""
+    elif editing is not None:
+        link = editing.user_roles.select_related("role").order_by("role__name").first()
+        current_role = link.role_id if link else ""
+    return render(request, "portal/settings_users.html", {
+        "page_title": "Users",
+        "crumbs": ["Settings", "Users"],
+        "intro": "Add a login or change the role, name, and password. The role decides which menus that person can open.",
+        "rows": _user_rows(),
+        "roles": roles,
+        "editing": editing,
+        "posted": posted,
+        "current_role": current_role,
+    })
 
 
 def _yes(value):
