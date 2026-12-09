@@ -184,7 +184,7 @@ def ensure_templates():
 def brand_logo_src():
     from django.templatetags.static import static
 
-    return static("brand/logo-lockup.png")
+    return static("brand/logo-lockup-mail.png")
 
 
 def company_signature():
@@ -240,10 +240,12 @@ def letter_html(*, title, greeting, paragraphs, link="", link_lead="", lines=Non
     parts.append(f"<p style=\"margin:28px 0 0;font-size:15px;line-height:1.55;\">Regards,<br>{escape(company)}</p>")
     parts.append("</div>")
     parts.append(
-        "<p style=\"margin:22px 0 0;text-align:center;\">"
+        "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" align=\"center\" "
+        "style=\"margin:22px auto 0;border-collapse:separate;\">"
+        "<tr><td style=\"background:#12385f;border-radius:12px;padding:8px 14px;line-height:0;\">"
         f"<img src=\"{escape(brand_logo_src())}\" alt=\"TIF HR HUB\" width=\"220\" "
-        "style=\"height:auto;max-width:220px;border:0;display:inline-block;\">"
-        "</p>"
+        "style=\"height:auto;max-width:220px;border:0;display:block;\">"
+        "</td></tr></table>"
     )
     parts.append("</div>")
     return "".join(parts)

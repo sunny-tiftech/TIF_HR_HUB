@@ -850,6 +850,7 @@ form.filter-row, form.range-form, form.decide { flex-direction: row; align-items
 .mail-picker select.input { min-width: min(360px, 100%); }
 .mail-editor { padding: 18px; margin-bottom: 16px; }
 .mail-preview { background: #f7f8fa; border-radius: 12px; overflow: auto; }
+.mail-preview table { width: auto; margin-left: auto; margin-right: auto; }
 .mail-edit { margin-top: 16px; }
 .mail-edit label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .mail-edit footer { display: flex; justify-content: flex-end; }
