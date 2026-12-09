@@ -373,19 +373,35 @@ body:has(.chat-dock) .site-footer { padding-right: 96px; }
 .holiday-card strong { display: block; font-size: 20px; font-weight: 650; line-height: 1.3; margin: 4px 0; }
 .holiday-all { align-self: flex-end; margin-top: auto; color: white; font-size: 13px; }
 
-.time-card { background: linear-gradient(165deg, #3a2b86, #6d4cc7); color: white; border: 0; }
+.time-card {
+  background: linear-gradient(165deg, #3a2b86, #6d4cc7); color: white; border: 0;
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+}
 .time-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .time-date { font-size: 13px; opacity: .85; }
-.time-card #clock { display: block; font-size: 40px; font-weight: 650; line-height: 1; margin: 8px 0 14px; }
-.time-actions { display: flex; flex-direction: column; gap: 8px; margin: 0; }
-.time-actions + .time-actions { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.18); }
-.remote-label { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; opacity: .8; }
+.time-card #clock { display: block; font-size: 40px; font-weight: 650; line-height: 1; margin: 0; }
+.time-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 0; }
+.time-card .time-remote { margin-top: 2px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.28); }
+.time-card form .btn { align-self: stretch; }
+.time-card .time-secondary {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 44px; margin: 0; padding: 10px 16px;
+  border-radius: 12px; box-sizing: border-box;
+  background: rgba(255,255,255,.12); color: #fff;
+  border: 1px solid rgba(255,255,255,.75);
+  font-weight: 650; text-align: center; text-decoration: none;
+}
+.time-card .time-secondary:hover { background: rgba(255,255,255,.22); color: #fff; }
+.remote-label {
+  display: block; margin: 0; font-size: 13px; font-weight: 700; line-height: 1.3;
+  letter-spacing: .06em; text-transform: uppercase; color: #fff; opacity: 1;
+}
 .time-card .input, .time-card .clock-btn {
   width: 100%; height: 44px; margin: 0; border-radius: 12px; box-sizing: border-box;
 }
 .time-card .input { background: white; color: var(--ink); }
 .time-card .clock-btn { display: flex; align-items: center; justify-content: center; background: white; color: #3a2b86; font-weight: 700; }
-.time-card .clock-remote { background: transparent; color: white; border: 1px solid rgba(255,255,255,.55); }
+.time-card .clock-remote { background: transparent; color: white; border: 1px solid rgba(255,255,255,.75); }
 .punch-log { list-style: none; padding: 4px 12px; margin: 14px 0 0; background: rgba(255,255,255,.12); border-radius: 12px; }
 .punch-log li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.18); }
 .punch-log li:last-child { border-bottom: 0; }

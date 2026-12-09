@@ -78,8 +78,8 @@
           <input type="hidden" name="next" value="{{ request.path }}">
           <button class="btn clock-btn" type="submit">{% if next_direction == "in" %}Web clock-in{% else %}Web clock-out{% endif %}</button>
         </form>
-        <a class="btn btn-ghost" href="{% url 'me:attendance' %}?tab=regularization">Regularize attendance</a>
-        <form class="time-actions" method="post" action="{% url 'attendance:clock' %}">
+        <a class="btn time-secondary" href="{% url 'me:attendance' %}?tab=regularization">Regularize attendance</a>
+        <form class="time-actions time-remote" method="post" action="{% url 'attendance:clock' %}">
           {% csrf_token %}
           <input type="hidden" name="direction" value="{{ next_direction }}">
           <input type="hidden" name="source" value="remote">
