@@ -4,7 +4,7 @@
 {% include "includes/page_head.html" %}
 <p class="lede">Holidays for {{ year }}. Saving a date writes a holiday notice from the email template.</p>
 <p class="period-row">
-  {% for item in years %}<a class="chip {% if item == year %}is-on{% endif %}" href="?year={{ item }}">{{ item }}</a>{% endfor %}
+  {% for item in years %}<a class="{% if item == year %}on{% endif %}" {% if item == year %}aria-current="page"{% endif %} href="?year={{ item }}">{{ item }}</a>{% endfor %}
 </p>
 <div class="table-wrap">
   <table>
