@@ -20,7 +20,7 @@ from apps.organization.models import BusinessUnit, Company, CompanyDocument, Cos
 from apps.payroll.models import EmployeeSalary
 from apps.people.forms import EmployeeCreateForm, ProfileForm
 from apps.people.models import DocumentType, Employee, EmployeeDocument, EmployeePersonal, OnboardingTask, Resignation
-from apps.people.services import provision_employee
+from apps.people.services import ESCALATE_AFTER_DAYS, chase_overdue_onboarding, provision_employee
 from apps.performance.models import Review
 
 
@@ -260,13 +260,42 @@ def onboarding(request):
         task.is_done = not task.is_done
         task.save(update_fields=["is_done"])
         return redirect("people:onboarding")
+    today = timezone.localdate()
+    chase_overdue_onboarding(today)
     rows = []
-    for task in OnboardingTask.objects.select_related("employee").order_by("is_done", "due_on"):
+    overdue = escalated = 0
+    for task in OnboardingTask.objects.select_related("employee__manager", "owner").order_by("is_done", "due_on"):
         actions = []
         if has_perm(request.user, "people.manage"):
             actions.append({"label": "Done" if not task.is_done else "Reopen", "href": reverse("people:onboarding"), "action": "toggle", "tone": "btn-ghost", "fields": {"task": task.pk}})
-        rows.append({"cells": [plain(task.employee.full_name, reverse("people:employee", args=[task.employee.employee_code])), plain(task.title), plain(dmy(task.due_on)), status("completed" if task.is_done else "pending")], "actions": actions})
-    return render_module(request, title="Onboarding", nav="org", crumbs=["Org", "Onboarding"], columns=["Employee", "Task", "Due", "Status", ""], rows=rows, intro="Tasks that have to be finished before a new joinee is settled.")
+        due = dmy(task.due_on)
+        tone = ""
+        state = status("completed" if task.is_done else "pending")
+        if not task.is_done and task.due_on and task.due_on < today:
+            late = (today - task.due_on).days
+            due = f"{dmy(task.due_on)} · {late} days late"
+            overdue += 1
+            if late >= ESCALATE_AFTER_DAYS:
+                manager = task.employee.manager
+                who = manager.full_name if manager else "HR"
+                due = f"{due} · Escalated to {who}"
+                state = status("escalated")
+                tone = "escalated"
+                escalated += 1
+            else:
+                state = status("overdue")
+                tone = "overdue"
+        rows.append({"cells": [plain(task.employee.full_name, reverse("people:employee", args=[task.employee.employee_code])), plain(task.title), plain(due), state], "actions": actions, "tone": tone})
+    return render_module(
+        request,
+        title="Onboarding",
+        nav="org",
+        crumbs=["Org", "Onboarding"],
+        columns=["Employee", "Task", "Due", "Status", ""],
+        rows=rows,
+        intro="Past-due tasks are highlighted in red. The owner is reminded each day, and a task still open after 7 days is escalated to the manager.",
+        stats=[{"label": "Overdue", "value": overdue}, {"label": "Escalated", "value": escalated}],
+    )
 
 
 @login_required

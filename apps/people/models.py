@@ -288,3 +288,5 @@ class OnboardingTask(models.Model):
     owner = models.ForeignKey(
         Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="onboarding_owned"
     )
+    reminded_on = models.DateField(null=True, blank=True)
+    escalated_on = models.DateField(null=True, blank=True)

@@ -109,6 +109,7 @@ TONE = {
     "exited": "bad",
     "cancelled": "bad",
     "overdue": "bad",
+    "escalated": "bad",
 }
 
 

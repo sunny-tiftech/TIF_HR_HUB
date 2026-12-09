@@ -207,12 +207,19 @@ def inbox_cards(user, employee, tab):
         from apps.people.models import OnboardingTask
 
         today = timezone.localdate()
+        from apps.people.services import ESCALATE_AFTER_DAYS, chase_overdue_onboarding
+
+        chase_overdue_onboarding(today)
         for task in OnboardingTask.objects.filter(is_done=False, due_on__lt=today).select_related("employee")[:20]:
+            late = (today - task.due_on).days
+            detail = f"Due {dmy(task.due_on)} · {late} days late"
+            if late >= ESCALATE_AFTER_DAYS:
+                detail += " · Escalated"
             cards.append({
                 "kind": "Onboarding",
                 "title": task.title,
                 "meta": task.employee.full_name,
-                "detail": f"Due {dmy(task.due_on)}",
+                "detail": detail,
                 "href": reverse("people:employee", args=[task.employee.employee_code]),
                 "overdue": True,
             })

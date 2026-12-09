@@ -56,6 +56,52 @@ def provision_employee(data, password):
     return employee
 
 
+ESCALATE_AFTER_DAYS = 7
+
+
+def chase_overdue_onboarding(today=None):
+    """Remind the owner of a late task once a day, and escalate it after a week."""
+    from django.utils import timezone
+
+    from apps.core.notices import send_notice
+
+    today = today or timezone.localdate()
+    tasks = OnboardingTask.objects.filter(is_done=False, due_on__lt=today).select_related("employee__manager", "owner")
+    for task in tasks:
+        late = (today - task.due_on).days
+        owner = task.owner or task.employee
+        updates = []
+        if task.reminded_on != today:
+            send_notice(
+                "onboarding_reminder",
+                owner.work_email if owner else "",
+                employee=task.employee.full_name,
+                task=task.title,
+                due=task.due_on.strftime("%d %b %Y"),
+                days=late,
+                owner=owner.full_name if owner else "",
+            )
+            task.reminded_on = today
+            updates.append("reminded_on")
+        if late >= ESCALATE_AFTER_DAYS and not task.escalated_on:
+            manager = task.employee.manager
+            if manager is None and owner and owner.manager_id:
+                manager = owner.manager
+            send_notice(
+                "onboarding_escalation",
+                manager.work_email if manager else (owner.work_email if owner else ""),
+                employee=task.employee.full_name,
+                task=task.title,
+                due=task.due_on.strftime("%d %b %Y"),
+                days=late,
+                manager=manager.full_name if manager else "HR",
+            )
+            task.escalated_on = today
+            updates.append("escalated_on")
+        if updates:
+            task.save(update_fields=updates)
+
+
 DOCUMENT_CATALOG = (
     ("birth", "Birth certificate", "Family Details", False, False, 1),
     ("marriage", "Marriage certificate", "Family Details", False, False, 2),

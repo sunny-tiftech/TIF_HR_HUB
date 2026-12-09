@@ -261,6 +261,8 @@ td a { color: var(--accent-deep); }
 .pill-good { background: var(--good-bg); color: var(--good); }
 .pill-warn { background: var(--warn-bg); color: var(--warn); }
 .pill-bad { background: var(--bad-bg); color: var(--bad); }
+tr.is-overdue td { background: #fff7ed; }
+tr.is-escalated td { background: #fef2f2; }
 .pill-info { background: var(--info-bg); color: var(--info); }
 .empty { padding: 28px; color: var(--muted); }
 .pager { display: flex; gap: 10px; margin-top: 12px; }

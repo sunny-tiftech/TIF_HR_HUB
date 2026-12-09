@@ -64,7 +64,7 @@
     </thead>
     <tbody>
       {% for row in page_obj %}
-        <tr>
+        <tr class="{% if row.tone %}is-{{ row.tone }}{% endif %}">
           {% for cell in row.cells %}
             <td>
               {% if cell.href %}<a href="{{ cell.href }}">{% endif %}

@@ -8,6 +8,16 @@ DEFAULTS = {
     "leave": ("Leave decision", "Leave {status}: {employee}", "{employee}'s {leave_type} leave from {start} to {end} is now {status}."),
     "holiday": ("Holiday notice", "Holiday added: {name}", "{name} on {date} is on the holiday calendar."),
     "announcement": ("Announcement", "New announcement", "{author} posted: {body}"),
+    "onboarding_reminder": (
+        "Onboarding reminder",
+        "Overdue: {task}",
+        "{owner}, {task} for {employee} was due on {due} and is {days} days overdue.",
+    ),
+    "onboarding_escalation": (
+        "Onboarding escalation",
+        "Escalated: {task}",
+        "{manager}, {task} for {employee} is {days} days overdue (due {due}) and is now escalated to you.",
+    ),
 }
 
 
