@@ -326,6 +326,24 @@ def decide_exit(request, pk):
             item.approved_last_day = item.requested_last_day
             item.employee.employment_status = Employee.Status.NOTICE
             item.employee.save(update_fields=["employment_status", "updated_at"])
+            from apps.assets.models import AssetAssignment
+            from apps.core.notices import send_notice
+
+            names = [
+                assignment.asset.name
+                for assignment in AssetAssignment.objects.filter(employee=item.employee, returned_on__isnull=True).select_related("asset")
+                if assignment.asset_id
+            ]
+            send_notice(
+                "exit_initiated",
+                item.employee.work_email,
+                greeting=item.employee.full_name,
+                employee=item.employee.full_name,
+                lines=[
+                    ("Exit Date", dmy(item.approved_last_day or item.requested_last_day)),
+                    ("Assets", ", ".join(names) if names else "NOT ASSIGNED"),
+                ],
+            )
             messages.success(request, f"{item.employee.full_name} is now on notice.")
         elif action == "reject":
             item.status = Resignation.Status.REJECTED if False else Resignation.Status.WITHDRAWN
@@ -385,7 +403,7 @@ def employee_new(request):
     require(request, "people.manage")
     form = EmployeeCreateForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        employee = provision_employee(form.cleaned_data, password="Welcome@123")
+        employee = provision_employee(form.cleaned_data, password="Welcome@123", request=request)
         messages.success(request, f"{employee.full_name} can sign in with {employee.work_email} and the temporary password Welcome@123.")
         return redirect("people:employee", code=employee.employee_code)
     return render(request, "ui/form.html", {"form": form, "page_title": "Add employee", "crumbs": ["Org", "Directory", "New"], "submit_label": "Create employee", "cancel_href": reverse("people:directory"), "intro": "Creates the login, job, salary assignment, and opening leave balances."})

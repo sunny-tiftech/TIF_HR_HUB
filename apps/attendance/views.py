@@ -43,7 +43,63 @@ def _finish(request, obj, approved, rejected, message):
     if hasattr(obj, "decided_at"):
         obj.decided_at = timezone.now()
     obj.save()
+    _mail_decision(request, obj)
     return redirect(safe_next(request, reverse("portal:inbox")))
+
+
+def _mail_decision(request, obj):
+    if obj.status not in {"approved", "rejected"}:
+        return
+    from apps.core.notices import send_notice
+
+    approver = current_employee(request.user)
+    approver_name = approver.full_name if approver else (request.user.get_full_name() or request.user.email)
+    status_title = "Approved" if obj.status == "approved" else "Rejected"
+    verb = "approved" if obj.status == "approved" else "rejected"
+    note = ""
+    if isinstance(obj, RemoteWorkRequest) and obj.kind == RemoteWorkRequest.Kind.WFH:
+        code = "remote_work"
+        request_type = "Work From Home"
+        days = (obj.end_date - obj.start_date).days + 1
+        span = "1 day" if days == 1 else f"{days} days"
+        when = ("Duration", f"{dmy(obj.start_date)} - {dmy(obj.end_date)} ({span})")
+    else:
+        code = "attendance_adjustment"
+        if isinstance(obj, RegularizationRequest):
+            request_type = "Attendance Adjustment"
+            when = ("Date", dmy(obj.work_date))
+            if obj.status == "approved":
+                note = "Any penalization that might have happened due to attendance discrepancies (Tracking Policy) will be cancelled and leave will be credited back."
+        elif isinstance(obj, RemoteWorkRequest):
+            request_type = obj.get_kind_display()
+            days = (obj.end_date - obj.start_date).days + 1
+            span = "1 day" if days == 1 else f"{days} days"
+            when = ("Duration", f"{dmy(obj.start_date)} - {dmy(obj.end_date)} ({span})")
+        elif isinstance(obj, OvertimeRequest):
+            request_type = "Overtime"
+            when = ("Date", dmy(obj.work_date))
+        else:
+            request_type = "Partial Day"
+            when = ("Date", dmy(obj.work_date))
+    send_notice(
+        code,
+        obj.employee.work_email,
+        greeting=obj.employee.full_name,
+        employee=obj.employee.full_name,
+        status=verb,
+        status_title=status_title,
+        approver=approver_name,
+        request_type=request_type,
+        detail_heading="Attendance Request Details",
+        note=note,
+        lines=[
+            when,
+            ("Attendance Request Type", request_type),
+            ("Status", status_title),
+            ("Approved By", approver_name),
+            ("Attendance Note", getattr(obj, "reason", "") or "—"),
+        ],
+    )
 
 
 @login_required

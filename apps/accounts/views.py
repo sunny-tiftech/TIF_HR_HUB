@@ -91,18 +91,16 @@ class EmailLoginView(LoginView):
 def _deliver_reset(request, user):
     token = signing.dumps({"uid": user.pk}, salt="password-reset")
     link = request.build_absolute_uri(reverse("accounts:reset", args=[token]))
-    if not settings.EMAIL_HOST:
-        return link
-    from django.core.mail import send_mail
+    from apps.core.notices import send_notice
 
-    body = (
-        "Use this link to choose a new TIF HR HUB password. It expires in one hour.\n\n"
-        f"{link}\n\n"
-        "If you did not ask for this, you can ignore the message."
+    send_notice(
+        "password_reset",
+        user.email,
+        greeting=user.get_full_name() or user.email,
+        link=link,
+        link_lead="to choose a new password",
     )
-    try:
-        send_mail("Reset your TIF HR HUB password", body, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
-    except Exception:
+    if not settings.EMAIL_HOST:
         return link
     return ""
 

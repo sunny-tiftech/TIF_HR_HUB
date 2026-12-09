@@ -8,7 +8,7 @@ from apps.people.models import Employee, EmployeePersonal, JobHistory, Onboardin
 
 
 @transaction.atomic
-def provision_employee(data, password):
+def provision_employee(data, password, request=None):
     user = User.objects.create_user(data["work_email"], password=password, first_name=data["first_name"], last_name=data["last_name"])
     role = Role.objects.filter(code="employee").first()
     if role:
@@ -53,10 +53,56 @@ def provision_employee(data, password):
         )
     for title in ("Collect ID proof", "Issue laptop", "Introduce the team"):
         OnboardingTask.objects.create(employee=employee, title=title, due_on=employee.date_of_joining)
+    manager = data.get("manager")
+    if manager is not None and getattr(manager, "work_email", ""):
+        from django.urls import reverse
+
+        from apps.core.notices import send_notice
+
+        link = ""
+        if request is not None:
+            link = request.build_absolute_uri(reverse("people:employee", args=[employee.employee_code]))
+        send_notice(
+            "reportee_assigned",
+            manager.work_email,
+            greeting=manager.full_name,
+            employee=employee.full_name,
+            link=link,
+            link_lead="to see your reportee details",
+        )
     return employee
 
 
 ESCALATE_AFTER_DAYS = 7
+
+
+def remind_ending_probation(today=None):
+    """Tell the manager once when someone's probation ends within seven days."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.core.notices import send_notice
+    from apps.organization.models import EmailLog
+    from apps.people.models import Employee
+
+    today = today or timezone.localdate()
+    people = Employee.objects.filter(
+        probation_end__gte=today,
+        probation_end__lte=today + timedelta(days=7),
+    ).exclude(employment_status=Employee.Status.EXITED).select_related("manager")
+    for person in people:
+        subject_key = f"({person.employee_code})"
+        if EmailLog.objects.filter(code="probation_reminder", subject__contains=subject_key).exists():
+            continue
+        manager = person.manager
+        send_notice(
+            "probation_reminder",
+            manager.work_email if manager else "",
+            greeting=manager.full_name if manager else "",
+            employee=person.full_name,
+            code=person.employee_code,
+        )
 
 
 def chase_overdue_onboarding(today=None):
@@ -75,6 +121,7 @@ def chase_overdue_onboarding(today=None):
             send_notice(
                 "onboarding_reminder",
                 owner.work_email if owner else "",
+                greeting=owner.full_name if owner else "",
                 employee=task.employee.full_name,
                 task=task.title,
                 due=task.due_on.strftime("%d %b %Y"),
@@ -90,6 +137,7 @@ def chase_overdue_onboarding(today=None):
             send_notice(
                 "onboarding_escalation",
                 manager.work_email if manager else (owner.work_email if owner else ""),
+                greeting=manager.full_name if manager else "",
                 employee=task.employee.full_name,
                 task=task.title,
                 due=task.due_on.strftime("%d %b %Y"),
@@ -100,6 +148,7 @@ def chase_overdue_onboarding(today=None):
             updates.append("escalated_on")
         if updates:
             task.save(update_fields=updates)
+    remind_ending_probation(today)
 
 
 DOCUMENT_CATALOG = (

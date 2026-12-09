@@ -339,7 +339,13 @@ def festivals(request):
         Holiday.objects.filter(name=holiday.name, holiday_date=holiday_date).exclude(pk=holiday.pk).delete()
         from apps.core.notices import send_notice
 
-        send_notice("holiday", name=holiday.name, date=holiday.holiday_date.strftime("%d %b %Y"))
+        when = holiday.holiday_date.strftime("%d %b %Y")
+        send_notice(
+            "holiday",
+            name=holiday.name,
+            date=when,
+            lines=[("Date", when), ("Holiday", holiday.name), ("Optional", "Yes" if holiday.is_optional else "No")],
+        )
         messages.success(request, f"{holiday.name} saved for {holiday_date.year}.")
         return redirect(f"{reverse('settings:festivals')}?year={holiday_date.year}")
     holidays = Holiday.objects.filter(holiday_date__year=year).order_by("holiday_date")
@@ -360,6 +366,8 @@ def emails(request):
     from apps.organization.models import EmailLog, EmailTemplate
 
     ensure_templates()
+    from apps.core.notices import DEFAULTS, preview_letter
+
     if request.method == "POST":
         template = get_object_or_404(EmailTemplate, pk=request.POST.get("template"))
         template.subject = (request.POST.get("subject") or template.subject)[:160]
@@ -367,9 +375,12 @@ def emails(request):
         template.save(update_fields=["subject", "body", "updated_at"])
         messages.success(request, f"{template.name} saved.")
         return redirect("settings:emails")
+    order = list(DEFAULTS)
+    templates = sorted(EmailTemplate.objects.all(), key=lambda item: order.index(item.code) if item.code in order else 99)
+    letters = [{"template": item, "preview": preview_letter(item)} for item in templates]
     return render(request, "portal/settings_emails.html", {
         "page_title": "Email templates",
-        "templates": EmailTemplate.objects.all(),
+        "letters": letters,
         "logs": EmailLog.objects.all()[:12],
         "crumbs": ["Settings", "Email templates"],
     })

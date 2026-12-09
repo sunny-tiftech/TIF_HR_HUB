@@ -99,14 +99,27 @@ def decide(request, pk):
             decide_leave(item, action=request.POST.get("action"), note=request.POST.get("note", ""))
             from apps.core.notices import send_notice
 
+            approver = current_employee(request.user)
+            approver_name = approver.full_name if approver else (request.user.get_full_name() or request.user.email)
+            status_title = item.get_status_display()
+            day_count = item.days
+            span = "1 day" if day_count == 1 else f"{day_count} days"
             send_notice(
                 "leave",
                 item.employee.work_email,
+                greeting=item.employee.full_name,
                 employee=item.employee.full_name,
                 leave_type=item.leave_type.name,
-                start=item.start_date,
-                end=item.end_date,
                 status=item.status,
+                status_title=status_title,
+                approver=approver_name,
+                detail_heading="Leave Request Details",
+                lines=[
+                    ("Duration", f"{dmy(item.start_date)} - {dmy(item.end_date)} ({span})"),
+                    ("Leave Type", item.leave_type.name),
+                    ("Status", status_title),
+                    ("Approved By", approver_name),
+                ],
             )
             messages.success(request, "Leave updated.")
         except ValueError as exc:

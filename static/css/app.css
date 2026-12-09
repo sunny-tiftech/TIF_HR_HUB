@@ -846,6 +846,12 @@ form.filter-row, form.range-form, form.decide { flex-direction: row; align-items
 .master-screen form.master-form .drawer-pad label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #344054; }
 .master-screen .kra-drawer footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 16px 18px 24px; margin-bottom: 8px; border-top: 1px solid #e6ebf1; }
 .master-screen .kra-drawer footer .btn { align-self: center; box-sizing: border-box; height: 44px; padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; justify-content: center; }
+.mail-editor { padding: 18px; margin-bottom: 16px; }
+.mail-preview { background: #f7f8fa; border-radius: 12px; overflow: auto; }
+.mail-edit { margin-top: 16px; }
+.mail-edit label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.mail-edit footer { display: flex; justify-content: flex-end; }
+.mail-edit footer .btn { align-self: center; }
 .users-window { padding: 0; overflow: hidden; }
 .users-window .table-wrap { margin: 0; }
 .users-window table { margin: 0; }

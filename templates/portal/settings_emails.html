@@ -2,16 +2,20 @@
 {% load hrms %}
 {% block content %}
 {% include "includes/page_head.html" %}
-<p class="lede">Leave, holiday, and announcement messages. Placeholders such as {employee}, {status}, {name}, {date}, {author}, and {body} are filled when the activity happens. Each send is kept in the log even when mail is not configured.</p>
-{% for template in templates %}
-<form class="form-card" method="post">
-  {% csrf_token %}
-  <h2>{{ template.name }}</h2>
-  <input type="hidden" name="template" value="{{ template.pk }}">
-  <label>Subject <input class="input" name="subject" value="{{ template.subject }}"></label>
-  <label>Body <textarea class="input" name="body" rows="4">{{ template.body }}</textarea></label>
-  <button class="btn" type="submit">Save template</button>
-</form>
+<p class="lede">Every notice uses the same letter: a title, the message, the details for that event, and a signature from the organization. Placeholders such as {employee}, {status}, {approver}, {name}, and {date} are filled when the mail is sent.</p>
+{% for item in letters %}
+<article class="card mail-editor">
+  <div class="mail-preview">{{ item.preview|safe }}</div>
+  <form class="mail-edit" method="post">
+    {% csrf_token %}
+    <input type="hidden" name="template" value="{{ item.template.pk }}">
+    <label>Subject <input class="input" name="subject" value="{{ item.template.subject }}"></label>
+    <label>Message <textarea class="input" name="body" rows="3">{{ item.template.body }}</textarea></label>
+    <footer>
+      <button class="btn" type="submit">Save template</button>
+    </footer>
+  </form>
+</article>
 {% endfor %}
 <h2 class="profile-sub">Recent sends</h2>
 <div class="table-wrap">
