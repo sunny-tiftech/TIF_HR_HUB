@@ -901,7 +901,7 @@ td.row-edit { width: 52px; text-align: right; }
 .presence.in { color: #166534; background: #dcfce7; }
 .keka-meta, .keka-org { display: flex; flex-wrap: wrap; gap: 18px 32px; margin: 18px 28px 0; padding: 0; list-style: none; }
 .keka-meta { color: #475467; font-size: 14px; border-bottom: 1px solid #eef2f6; padding-bottom: 16px; }
-.keka-org { margin-top: 0; padding-bottom: 18px; }
+.keka-org { margin-top: 0; padding-top: 18px; padding-bottom: 18px; }
 .keka-org div { min-width: 140px; }
 .keka-org dt { color: #98a2b3; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .keka-org dd { margin: 4px 0 0; font-weight: 650; }
