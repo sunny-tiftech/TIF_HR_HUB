@@ -11,7 +11,7 @@ class MemberInline(admin.TabularInline):
 class MessageInline(admin.TabularInline):
     model = Message
     extra = 0
-    fields = ("sender", "body", "created_at")
+    fields = ("sender", "body", "attachment_name", "created_at")
     readonly_fields = ("created_at",)
 
 

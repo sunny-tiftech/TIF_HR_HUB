@@ -69,17 +69,35 @@
       <div class="chat-log" id="chat-log" data-poll="{% url 'chat:poll' conversation.pk %}">
         {% for item in thread %}
           <div class="bubble {% if item.mine %}mine{% endif %}" data-id="{{ item.id }}">
-            <p>{{ item.body }}</p>
+            {% if item.attachment_url %}
+              {% if item.image %}
+                <a href="{{ item.attachment_url }}{% if request.GET.t %}?t={{ request.GET.t }}{% endif %}" target="_blank" rel="noopener"><img src="{{ item.attachment_url }}{% if request.GET.t %}?t={{ request.GET.t }}{% endif %}" alt="{{ item.attachment_name }}"></a>
+              {% else %}
+                <a class="chat-file" href="{{ item.attachment_url }}{% if request.GET.t %}?t={{ request.GET.t }}{% endif %}">{{ item.attachment_name }}</a>
+              {% endif %}
+            {% endif %}
+            {% if item.body %}<p>{{ item.body }}</p>{% endif %}
             <time>{{ item.time }}</time>
           </div>
         {% empty %}
           <p class="chat-empty" id="chat-placeholder">Say hello to {{ other.first_name }}.</p>
         {% endfor %}
       </div>
-      <form class="chat-compose" method="post" action="{% url 'chat:thread' conversation.pk %}">
+      <form class="chat-compose" method="post" enctype="multipart/form-data" action="{% url 'chat:thread' conversation.pk %}">
         {% csrf_token %}
-        <input class="input" name="body" maxlength="2000" required placeholder="Write a message" autocomplete="off">
-        <button class="btn" type="submit">Send</button>
+        <div class="emoji-panel" id="emoji-panel" hidden></div>
+        <div class="chat-compose-bar">
+          <button class="chat-icon" id="emoji-open" type="button" aria-label="Add a smiley" aria-expanded="false" aria-controls="emoji-panel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c1.2 1.4 2.5 2 4 2s2.8-.6 4-2"/><path d="M9 10h.01M15 10h.01" stroke-linecap="round"/></svg>
+          </button>
+          <label class="chat-icon" aria-label="Attach a file">
+            <input id="chat-file" type="file" name="attachment" accept="image/png,image/jpeg,image/gif,image/webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.4-8.4a3.5 3.5 0 0 1 5 5L10.6 18.7a2 2 0 0 1-2.8-2.8l7.6-7.6"/></svg>
+          </label>
+          <input class="input" id="chat-body" name="body" maxlength="2000" placeholder="Write a message" autocomplete="off">
+          <button class="btn" type="submit">Send</button>
+        </div>
+        <p class="chat-pending" id="chat-pending" hidden></p>
       </form>
     {% elif compose %}
       <div class="chat-blank">
@@ -97,12 +115,81 @@
 {% endif %}
 <script>
 (function () {
+  const smileys = ["😀","😁","😂","🤣","😊","😇","🙂","😉","😍","😘","😜","🤗","🤔","😴","😎","😢","😭","😡","👍","👏","🙏","👋","🤝","🎉","🔥","✨","❤️","💙","✅","⭐"];
+  const body = document.getElementById("chat-body");
+  const panel = document.getElementById("emoji-panel");
+  const opener = document.getElementById("emoji-open");
+  const file = document.getElementById("chat-file");
+  const pending = document.getElementById("chat-pending");
+  const form = document.querySelector(".chat-compose");
+  if (panel && body && opener) {
+    smileys.forEach((face) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "emoji";
+      button.textContent = face;
+      button.addEventListener("click", () => {
+        const start = body.selectionStart || body.value.length;
+        const end = body.selectionEnd || body.value.length;
+        body.value = body.value.slice(0, start) + face + body.value.slice(end);
+        body.focus();
+        const caret = start + face.length;
+        body.setSelectionRange(caret, caret);
+        panel.hidden = true;
+        opener.setAttribute("aria-expanded", "false");
+      });
+      panel.append(button);
+    });
+    opener.addEventListener("click", () => {
+      panel.hidden = !panel.hidden;
+      opener.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+    });
+    document.addEventListener("click", (event) => {
+      if (!panel.hidden && !panel.contains(event.target) && event.target !== opener && !opener.contains(event.target)) {
+        panel.hidden = true;
+        opener.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+  if (file && pending) {
+    file.addEventListener("change", () => {
+      const chosen = file.files && file.files[0];
+      if (!chosen) {
+        pending.hidden = true;
+        pending.textContent = "";
+        return;
+      }
+      pending.hidden = false;
+      pending.textContent = "";
+      const name = document.createElement("span");
+      name.textContent = chosen.name;
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.textContent = "Remove";
+      clear.addEventListener("click", () => {
+        file.value = "";
+        pending.hidden = true;
+        pending.textContent = "";
+      });
+      pending.append(name, clear);
+    });
+  }
+  if (form && body && file) {
+    form.addEventListener("submit", (event) => {
+      const chosen = file.files && file.files[0];
+      if (!body.value.trim() && !chosen) {
+        event.preventDefault();
+        body.focus();
+      }
+    });
+  }
   const log = document.getElementById("chat-log");
   if (!log) return;
   log.scrollTop = log.scrollHeight;
   const last = log.querySelector(".bubble:last-child");
   let after = last ? last.dataset.id : "0";
   const token = new URLSearchParams(location.search).get("t") || sessionStorage.getItem("tif_t");
+  const withToken = (url) => token ? url + (url.indexOf("?") === -1 ? "?" : "&") + "t=" + encodeURIComponent(token) : url;
   const poll = () => {
     const url = new URL(log.dataset.poll, location.origin);
     url.searchParams.set("after", after);
@@ -118,11 +205,30 @@
           const node = document.createElement("div");
           node.className = "bubble" + (item.mine ? " mine" : "");
           node.dataset.id = item.id;
-          const text = document.createElement("p");
-          text.textContent = item.body;
+          if (item.attachment_url) {
+            const link = document.createElement("a");
+            link.href = withToken(item.attachment_url);
+            if (item.image) {
+              link.target = "_blank";
+              link.rel = "noopener";
+              const image = document.createElement("img");
+              image.src = link.href;
+              image.alt = item.attachment_name || "Image";
+              link.append(image);
+            } else {
+              link.className = "chat-file";
+              link.textContent = item.attachment_name || "Attachment";
+            }
+            node.append(link);
+          }
+          if (item.body) {
+            const text = document.createElement("p");
+            text.textContent = item.body;
+            node.append(text);
+          }
           const time = document.createElement("time");
           time.textContent = item.time;
-          node.append(text, time);
+          node.append(time);
           log.append(node);
           after = item.id;
         });

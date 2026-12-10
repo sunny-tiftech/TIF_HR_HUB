@@ -1,6 +1,19 @@
+import uuid
+from pathlib import Path
+
 from django.db import models
 
 from apps.core.models import TimeStamped
+
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+FILE_EXTENSIONS = IMAGE_EXTENSIONS | {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".csv"}
+
+
+def chat_upload_to(instance, filename):
+    suffix = Path(filename).suffix.lower()
+    if suffix not in FILE_EXTENSIONS:
+        suffix = ""
+    return f"chat/{uuid.uuid4().hex}{suffix}"
 
 
 class Conversation(TimeStamped):
@@ -32,7 +45,9 @@ class ConversationMember(models.Model):
 class Message(TimeStamped):
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="chat_messages")
-    body = models.TextField(max_length=2000)
+    body = models.TextField(max_length=2000, blank=True)
+    attachment = models.FileField(upload_to=chat_upload_to, blank=True)
+    attachment_name = models.CharField(max_length=180, blank=True)
 
     class Meta:
         ordering = ["id"]

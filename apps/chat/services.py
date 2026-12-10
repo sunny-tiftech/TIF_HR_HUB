@@ -1,8 +1,11 @@
+import re
+from pathlib import Path
+
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils.html import strip_tags
 
-from apps.chat.models import Conversation, ConversationMember, Message
+from apps.chat.models import FILE_EXTENSIONS, Conversation, ConversationMember, Message
 from apps.people.models import Employee
 
 REACHABLE = (
@@ -12,9 +15,40 @@ REACHABLE = (
 )
 
 
+MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
+
+
+class ChatUploadError(ValueError):
+    pass
+
+
 def clean_body(raw):
     text = " ".join(strip_tags(raw or "").split())
     return text[:2000]
+
+
+def prepare_upload(upload):
+    if upload is None or not getattr(upload, "name", ""):
+        return None
+    original = Path(upload.name).name
+    suffix = Path(original).suffix.lower()
+    if suffix not in FILE_EXTENSIONS:
+        raise ChatUploadError("Use an image, PDF, spreadsheet, or document.")
+    if upload.size > MAX_ATTACHMENT_BYTES:
+        raise ChatUploadError("Attachments must be 8 MB or smaller.")
+    if not upload.size:
+        raise ChatUploadError("That file is empty.")
+    stem = re.sub(r"[^A-Za-z0-9._ -]", "", Path(original).stem).strip(" .") or "file"
+    upload.name = f"{stem[:80]}{suffix}"
+    return upload.name
+
+
+def preview_text(message):
+    if message.body:
+        return message.body
+    if message.attachment_name:
+        return message.attachment_name
+    return "Attachment"
 
 
 def reachable_people(me):
@@ -78,7 +112,7 @@ def inbox_rows(me):
             {
                 "conversation": conversation,
                 "other": other,
-                "preview": last.body,
+                "preview": preview_text(last),
                 "when": last.created_at,
                 "unread": unread,
                 "mine": last.sender_id == me.id,
@@ -107,11 +141,15 @@ def mark_read(membership):
         membership.save(update_fields=["last_read_id"])
 
 
-def post_message(conversation, sender, raw):
+def post_message(conversation, sender, raw, upload=None):
     body = clean_body(raw)
-    if not body:
+    saved_name = prepare_upload(upload)
+    if not body and not saved_name:
         return None
-    message = Message.objects.create(conversation=conversation, sender=sender, body=body)
+    message = Message(conversation=conversation, sender=sender, body=body, attachment_name=saved_name or "")
+    if saved_name:
+        message.attachment = upload
+    message.save()
     Conversation.objects.filter(pk=conversation.pk).update(updated_at=message.created_at)
     ConversationMember.objects.filter(conversation=conversation, employee=sender).update(last_read_id=message.id)
     return message

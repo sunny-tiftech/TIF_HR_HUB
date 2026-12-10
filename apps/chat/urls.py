@@ -9,4 +9,5 @@ urlpatterns = [
     path("with/<int:employee_id>/", views.start, name="start"),
     path("<int:pk>/", views.thread, name="thread"),
     path("<int:pk>/poll/", views.poll, name="poll"),
+    path("file/<int:pk>/", views.file, name="file"),
 ]

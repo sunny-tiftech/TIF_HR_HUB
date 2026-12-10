@@ -1,22 +1,48 @@
-from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
+from pathlib import Path
 
-from apps.chat.models import Conversation, Message
-from apps.chat.services import inbox_rows, mark_read, member_or_none, open_direct, other_person, post_message, search_people
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import FileResponse, HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import content_disposition_header
+
+from apps.chat.models import IMAGE_EXTENSIONS, Conversation, Message
+from apps.chat.services import (
+    ChatUploadError,
+    inbox_rows,
+    mark_read,
+    member_or_none,
+    open_direct,
+    other_person,
+    post_message,
+    search_people,
+)
 from apps.core.access import current_employee
 from apps.people.models import Employee
+
+IMAGE_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+}
 
 
 def _stamp(message, me):
     local = timezone.localtime(message.created_at)
+    suffix = Path(message.attachment_name).suffix.lower() if message.attachment_name else ""
     return {
         "id": message.id,
         "body": message.body,
         "mine": message.sender_id == me.id,
         "sender": message.sender.full_name,
         "time": local.strftime("%I:%M %p").lstrip("0"),
+        "attachment_url": reverse("chat:file", args=[message.pk]) if message.attachment else "",
+        "attachment_name": message.attachment_name,
+        "image": suffix in IMAGE_EXTENSIONS,
     }
 
 
@@ -57,7 +83,13 @@ def thread(request, pk):
     if membership is None:
         return render(request, "403.html", {"page_title": "No access"}, status=403)
     if request.method == "POST":
-        post_message(conversation, me, request.POST.get("body", ""))
+        try:
+            message = post_message(conversation, me, request.POST.get("body", ""), request.FILES.get("attachment"))
+        except ChatUploadError as exc:
+            messages.error(request, str(exc))
+            return redirect("chat:thread", pk=conversation.pk)
+        if message is None:
+            messages.error(request, "Write a message or choose a file.")
         return redirect("chat:thread", pk=conversation.pk)
     mark_read(membership)
     return _page(request, me, conversation)
@@ -91,3 +123,17 @@ def poll(request, pk):
     if fresh.exists():
         mark_read(membership)
     return JsonResponse({"messages": [_stamp(item, me) for item in fresh]})
+
+
+@login_required
+def file(request, pk):
+    me = current_employee(request.user)
+    message = get_object_or_404(Message.objects.select_related("conversation"), pk=pk)
+    if me is None or member_or_none(message.conversation, me) is None or not message.attachment:
+        return HttpResponseForbidden()
+    suffix = Path(message.attachment_name).suffix.lower()
+    inline = suffix in IMAGE_EXTENSIONS
+    response = FileResponse(message.attachment.open("rb"), content_type=IMAGE_TYPES.get(suffix, "application/octet-stream"))
+    response["Content-Disposition"] = content_disposition_header(not inline, message.attachment_name or "attachment")
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
