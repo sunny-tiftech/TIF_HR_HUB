@@ -2,6 +2,7 @@
 {% load hrms %}
 {% block content %}
 <div class="page-head"><h1>Employee Directory</h1></div>
+<div class="dir-toolbar">
 <form class="dir-filters" method="get">
   <select class="input" name="unit" onchange="this.form.submit()">
     <option value="">Business Unit</option>
@@ -24,8 +25,9 @@
     {% for item in companies %}<option value="{{ item.pk }}" {% if selected.legal == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.legal_name }}</option>{% endfor %}
   </select>
   <input class="input grow" name="q" value="{{ selected.q }}" placeholder="Search">
-  {% if can_add %}<a class="btn" href="{% url 'people:new' %}">Add employee</a>{% endif %}
 </form>
+{% if can_add %}<a class="btn" href="{% url 'people:new' %}">Add employee</a>{% endif %}
+</div>
 <p class="dir-count">Showing {{ shown }} of {{ shown }}</p>
 {% if people %}
 <div class="dir-grid">
