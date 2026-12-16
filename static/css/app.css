@@ -1583,7 +1583,7 @@ body:has(.chat-dock) .composer-actions { margin-right: 72px; }
   .chat-back { display: inline; }
   .emoji-panel { grid-template-columns: repeat(6, 36px); left: 8px; }
 }
-.hire-form { gap: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.hire-form { gap: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
 .hire-bar { display: grid; grid-template-columns: minmax(150px, auto) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; z-index: 2; }
 .hire-bar h1 { margin: 0; font-size: 20px; white-space: nowrap; }
 .hire-steps { display: flex; justify-content: center; gap: 12px; list-style: none; margin: 0; padding: 0; min-width: 0; }
@@ -1616,8 +1616,14 @@ body:has(.chat-dock) .composer-actions { margin-right: 72px; }
 .salary-breakup dl { margin: 12px 0 0; }
 .salary-breakup dl div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e6ebf1; }
 .salary-breakup dd { margin: 0; font-weight: 750; }
-.salary-breakup table { width: 100%; margin-top: 12px; font-size: 13px; }
-.salary-breakup th, .salary-breakup td { text-align: left; padding: 6px 4px; }
+.plan-list { list-style: none; margin: 8px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.plan-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #eef2f6; font-size: 13px; font-weight: 500; }
+.plan-list li:last-child { border-bottom: 0; }
+.plan-list b { font-weight: 700; color: #101828; }
+#breakup-table[hidden] { display: none; }
+.salary-breakup table { width: 100%; margin-top: 12px; font-size: 13px; border-collapse: collapse; }
+.salary-breakup th, .salary-breakup td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #e6ebf1; }
+.salary-breakup th[colspan] { text-align: left; color: #667085; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding-top: 14px; }
 .salary-breakup td:nth-child(n+2), .salary-breakup th:nth-child(n+2) { text-align: right; }
 .extra-block { display: grid; gap: 10px; padding: 12px; margin: 8px 0; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .hire-mask { position: fixed; inset: 0; background: rgba(14, 42, 74, .35); z-index: 40; }

@@ -27,6 +27,40 @@ from apps.people.services import provision_employee
 
 
 ONBOARDING_TASKS = ("Collect ID proof", "Issue laptop", "Introduce the team")
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def _clock(value):
+    hour = value.strftime("%I").lstrip("0") or "12"
+    return f"{hour}:{value.strftime('%M')} {value.strftime('%p').lower()}"
+
+
+def _shift_label(shift):
+    span = f"{_clock(shift.start_time)} – {_clock(shift.end_time)}"
+    if shift.break_minutes:
+        return f"{shift.name} · {span} · {shift.break_minutes} min break"
+    return f"{shift.name} · {span}"
+
+
+def _off_label(pattern):
+    days = [WEEKDAYS[day] for day in pattern.days.order_by("weekday").values_list("weekday", flat=True) if 0 <= day <= 6]
+    if not days:
+        return f"{pattern.name} off"
+    if len(days) == 1:
+        listed = days[0]
+    elif len(days) == 2:
+        listed = f"{days[0]} and {days[1]}"
+    else:
+        listed = ", ".join(days[:-1]) + " and " + days[-1]
+    return f"{listed} off"
+
+
+def _day_count(quota):
+    if quota is None or quota == 0:
+        return "No fixed quota"
+    whole = quota == int(quota)
+    amount = int(quota) if whole else quota
+    return f"{amount} days a year"
 
 
 def _options(queryset, label=lambda item: item.name):
@@ -46,16 +80,21 @@ def wizard_context(posted=None):
     company = Company.objects.order_by("id").first()
     legal = company.legal_name if company and company.legal_name else (company.name if company else "TIF Technologies")
     people = Employee.objects.exclude(employment_status=Employee.Status.EXITED).order_by("first_name", "last_name")
-    leave_names = list(LeaveType.objects.order_by("name").values_list("name", flat=True))
-    leave_label = "Leave policy" + (f" ({', '.join(leave_names[:4])})" if leave_names else "")
+    leave_rows = [
+        {"name": item.name, "days": _day_count(item.annual_quota)}
+        for item in LeaveType.objects.order_by("name")
+    ]
     calendars = HolidayCalendar.objects.order_by("-year", "name")
     holiday_labels = []
     seen = set()
     for calendar_row in calendars:
-        if calendar_row.name in seen:
+        label = calendar_row.name
+        if str(calendar_row.year) not in label:
+            label = f"{label} · {calendar_row.year}"
+        if label in seen:
             continue
-        seen.add(calendar_row.name)
-        holiday_labels.append(calendar_row.name)
+        seen.add(label)
+        holiday_labels.append(label)
     if not holiday_labels:
         holiday_labels = ["Holiday calendar"]
     policies = list(ExpensePolicy.objects.select_related("category"))
@@ -70,12 +109,12 @@ def wizard_context(posted=None):
         "locations": _options(Location.objects.order_by("name"), lambda item: f"{item.name} · {item.city}"),
         "costs": _options(CostCenter.objects.order_by("code"), lambda item: f"{item.code} · {item.name}"),
         "managers": _options(people, lambda item: f"{item.full_name} · {item.designation.name}"),
-        "shifts": _options(Shift.objects.order_by("name"), lambda item: f"{item.name} ({item.start_time.strftime('%I:%M %p').lstrip('0')} – {item.end_time.strftime('%I:%M %p').lstrip('0')})"),
-        "weekly_offs": _options(WeeklyOffPattern.objects.order_by("name")),
+        "shifts": _options(sorted(Shift.objects.all(), key=lambda item: (0 if "general" in item.name.lower() else 1, item.start_time)), _shift_label),
+        "weekly_offs": _options(WeeklyOffPattern.objects.order_by("name"), _off_label),
         "penalties": _options(PenalizationPolicy.objects.order_by("name")),
         "overtimes": _options(OvertimePolicy.objects.order_by("name")),
         "pay_groups": _options(PayGroup.objects.order_by("name")),
-        "leave_label": leave_label,
+        "leave_rows": leave_rows,
         "holiday_labels": holiday_labels,
         "expense_labels": expense_labels,
         "onboarding_tasks": ONBOARDING_TASKS,

@@ -195,7 +195,12 @@
     <h2>Leave settings</h2>
     <div class="hire-grid">
       <label>Leave plan
-        <select class="input"><option>{{ leave_label }}</option></select>
+        <select class="input"><option>Standard leave plan</option></select>
+        <ul class="plan-list">
+          {% for row in leave_rows %}
+          <li><span>{{ row.name }}</span><b>{{ row.days }}</b></li>
+          {% empty %}<li><span>No leave types yet</span></li>{% endfor %}
+        </ul>
       </label>
       <label>Holiday plan
         <select class="input" name="holiday_plan">
@@ -209,13 +214,13 @@
       <label>Shift
         <select class="input" name="shift">
           <option value="">Select</option>
-          {% for item in shifts %}<option value="{{ item.id }}" {% if posted.shift == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>{% endfor %}
+          {% for item in shifts %}<option value="{{ item.id }}" {% if posted.shift == item.id|stringformat:"s" or not posted.shift and forloop.first %}selected{% endif %}>{{ item.label }}</option>{% endfor %}
         </select>
       </label>
       <label>Weekly off
         <select class="input" name="weekly_off">
           <option value="">Select</option>
-          {% for item in weekly_offs %}<option value="{{ item.id }}" {% if posted.weekly_off == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>{% endfor %}
+          {% for item in weekly_offs %}<option value="{{ item.id }}" {% if posted.weekly_off == item.id|stringformat:"s" or not posted.weekly_off and forloop.first %}selected{% endif %}>{{ item.label }}</option>{% endfor %}
         </select>
       </label>
       <label>Attendance number
@@ -294,14 +299,22 @@
       <aside class="salary-breakup">
         <header>
           <strong>Salary breakup</strong>
-          <label class="hire-check"><input type="checkbox" id="breakup-detail"> Detailed breakup</label>
+          <label class="hire-check"><input type="checkbox" id="breakup-detail" checked> Detailed breakup</label>
         </header>
         <dl id="breakup-summary">
           <div><dt>Regular salary</dt><dd id="sum-regular">—</dd></div>
           <div><dt>Bonus</dt><dd id="sum-bonus">—</dd></div>
           <div><dt>Total</dt><dd id="sum-total">—</dd></div>
         </dl>
-        <div id="breakup-table" hidden></div>
+        <div id="breakup-table">
+          <table>
+            <thead><tr><th></th><th>Monthly</th><th>Annually</th></tr></thead>
+            <tbody id="breakup-body">
+              <tr><th colspan="3">Earnings</th></tr>
+              <tr><td colspan="3">Enter an annual salary to see the breakup.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </aside>
     </div>
   </section>
@@ -541,17 +554,25 @@
     document.getElementById("sum-regular").textContent = annual ? inr(annual) : "—";
     document.getElementById("sum-bonus").textContent = bonus ? inr(bonus) : "—";
     document.getElementById("sum-total").textContent = annual || bonus ? inr(annual + bonus) : "—";
-    const table = document.getElementById("breakup-table");
-    const body = rows.map((row) => "<tr><td>" + row.name + "</td><td>" + inr(row.amount) + "</td><td>" + inr(row.amount * 12) + "</td></tr>").join("");
-    const pfRow = pf ? "<tr><td>PF employee</td><td>" + inr(pf) + "</td><td>" + inr(pf * 12) + "</td></tr>" : "";
-    table.innerHTML = "<table><thead><tr><th></th><th>Monthly</th><th>Annually</th></tr></thead><tbody><tr><th colspan='3'>Earnings</th></tr>" + body + "<tr><th colspan='3'>Deductions</th></tr>" + pfRow + "<tr><th>Net pay</th><td>" + inr(monthly - pf) + "</td><td>" + inr((monthly - pf) * 12) + "</td></tr></tbody></table>";
+    const body = document.getElementById("breakup-body");
+    const earningRows = rows.map((row) => "<tr><td>" + row.name + "</td><td>" + inr(row.amount) + "</td><td>" + inr(row.amount * 12) + "</td></tr>").join("");
+    const deduction = pf
+      ? "<tr><td>PF employee</td><td>" + inr(pf) + "</td><td>" + inr(pf * 12) + "</td></tr>"
+      : "<tr><td colspan='3'>PF is not selected.</td></tr>";
+    const employer = pf
+      ? "<tr><th colspan='3'>Employer contribution</th></tr><tr><td>PF employer</td><td>" + inr(pf) + "</td><td>" + inr(pf * 12) + "</td></tr>"
+      : "";
+    body.innerHTML = "<tr><th colspan='3'>Earnings</th></tr>" + earningRows
+      + "<tr><th>Gross</th><td>" + inr(monthly) + "</td><td>" + inr(annual) + "</td></tr>"
+      + "<tr><th colspan='3'>Deductions</th></tr>" + deduction + employer
+      + "<tr><th>Net pay</th><td>" + inr(Math.max(monthly - pf, 0)) + "</td><td>" + inr(Math.max((monthly - pf) * 12, 0)) + "</td></tr>";
   };
   document.getElementById("annual-salary").addEventListener("input", paintBreakup);
   document.getElementById("pf-eligible").addEventListener("change", paintBreakup);
   document.getElementById("breakup-detail").addEventListener("change", (event) => {
     document.getElementById("breakup-table").hidden = !event.target.checked;
-    paintBreakup();
   });
+  paintBreakup();
   const dialog = document.getElementById("discard-dialog");
   document.getElementById("hire-cancel").addEventListener("click", () => dialog.showModal());
   document.getElementById("discard-no").addEventListener("click", () => dialog.close());
