@@ -8,6 +8,7 @@ app_name = "people"
 urlpatterns = [
     path("people/", views.directory, name="directory"),
     path("people/new/", views.employee_new, name="new"),
+    path("people/new/title/", views.add_job_title, name="add_title"),
     path("people/<str:code>/", views.employee_detail, name="employee"),
     path("people/<str:code>/documents/", views.upload_document, name="upload_document"),
     path("people/<str:code>/uan/", views.save_uan, name="save_uan"),

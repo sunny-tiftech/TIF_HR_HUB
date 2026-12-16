@@ -1,0 +1,562 @@
+{% extends "base.html" %}
+{% block content %}
+<form class="hire-form" id="hire-form" method="post" action="{% url 'people:new' %}">
+  {% csrf_token %}
+  <input type="hidden" name="skip_salary" id="skip-flag" value="">
+  <header class="hire-bar">
+    <h1>Add New Employee</h1>
+    <ol class="hire-steps">
+      <li data-step="1" class="is-on"><span>1</span> Basic details</li>
+      <li data-step="2"><span>2</span> Job details</li>
+      <li data-step="3"><span>3</span> Work details</li>
+      <li data-step="4"><span>4</span> Compensation</li>
+    </ol>
+    <div class="hire-actions">
+      <button class="hire-text" id="hire-cancel" type="button">Cancel</button>
+      <button class="hire-text" id="hire-back" type="button" hidden>Back</button>
+      <button class="hire-text" id="hire-skip" type="button" hidden>Skip this step</button>
+      <button class="btn" id="hire-next" type="button">Continue</button>
+    </div>
+  </header>
+
+  {% if errors %}
+  <ul class="messages">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <section class="hire-pane" data-step="1">
+    <h2>Employee details</h2>
+    <div class="hire-grid">
+      <label>Work country
+        <select class="input" disabled><option>India</option></select>
+      </label>
+      <label>First name *
+        <input class="input" name="first_name" data-required value="{{ posted.first_name }}" autocomplete="off">
+      </label>
+      <label>Middle name
+        <input class="input" name="middle_name" value="{{ posted.middle_name }}" placeholder="Middle name" autocomplete="off">
+      </label>
+      <label>Last name *
+        <input class="input" name="last_name" data-required value="{{ posted.last_name }}" autocomplete="off">
+      </label>
+      <label>Display name *
+        <input class="input" id="display-name" data-required value="{{ posted.display_name }}" autocomplete="off">
+      </label>
+      <label>Gender *
+        <select class="input" name="gender" data-required>
+          <option value="">Select</option>
+          {% for value, label in genders %}
+          <option value="{{ value }}" {% if posted.gender == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Date of birth *
+        <input class="input" type="date" name="date_of_birth" data-required value="{{ posted.date_of_birth }}">
+      </label>
+      <label>Nationality *
+        <select class="input" name="nationality" data-required>
+          <option value="Indian" {% if not posted.nationality or posted.nationality == "Indian" %}selected{% endif %}>Indian</option>
+          <option value="American" {% if posted.nationality == "American" %}selected{% endif %}>American</option>
+          <option value="British" {% if posted.nationality == "British" %}selected{% endif %}>British</option>
+          <option value="Emirati" {% if posted.nationality == "Emirati" %}selected{% endif %}>Emirati</option>
+          <option value="Singaporean" {% if posted.nationality == "Singaporean" %}selected{% endif %}>Singaporean</option>
+        </select>
+      </label>
+      <label>Number series *
+        <select class="input" disabled><option>Default number series</option></select>
+      </label>
+      <label>Employee number *
+        <input class="input" name="employee_code" data-required value="{% if posted.employee_code %}{{ posted.employee_code }}{% else %}{{ suggested_code }}{% endif %}">
+      </label>
+    </div>
+    <h2>Contact details</h2>
+    <div class="hire-grid">
+      <label>Work email *
+        <input class="input" type="email" name="work_email" data-required value="{{ posted.work_email }}" autocomplete="off">
+      </label>
+      <label>Mobile number *
+        <span class="phone-row">
+          <select class="input" aria-label="Country code"><option>+91</option></select>
+          <input class="input" name="phone" data-required inputmode="tel" value="{{ posted.phone }}" placeholder="Mobile number" autocomplete="off">
+        </span>
+      </label>
+    </div>
+  </section>
+
+  <section class="hire-pane" data-step="2" hidden>
+    <p class="hire-note">Policies are pre-filled based on the rules defined for TIF Technologies.</p>
+    <h2>Employment details</h2>
+    <div class="hire-grid">
+      <label>Joining date *
+        <input class="input" type="date" name="date_of_joining" data-required value="{{ posted.date_of_joining }}">
+      </label>
+      <label>Job title *
+        <select class="input" name="designation" id="job-title" data-required>
+          <option value="">Select</option>
+          {% for item in titles %}
+          <option value="{{ item.id }}" {% if posted.designation == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>
+          {% endfor %}
+        </select>
+        <button class="hire-link" id="open-title" type="button">+ Add new job title</button>
+      </label>
+      <div class="hire-span">
+        <button class="hire-link" id="add-secondary" type="button">+ Add secondary job title</button>
+        <label id="secondary-wrap" hidden>Secondary job title
+          <select class="input" name="secondary_designation">
+            <option value="">Select</option>
+            {% for item in titles %}
+            <option value="{{ item.id }}">{{ item.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>Time type *
+        <select class="input" name="time_type" data-required>
+          <option value="full_time" {% if not posted.time_type or posted.time_type == "full_time" %}selected{% endif %}>Full time</option>
+          <option value="part_time" {% if posted.time_type == "part_time" %}selected{% endif %}>Part time</option>
+        </select>
+      </label>
+    </div>
+    <h2>Organizational details</h2>
+    <div class="hire-grid">
+      <label>Legal entity *
+        <select class="input" disabled><option>{{ legal_name }}</option></select>
+      </label>
+      <label>Business unit
+        <select class="input" name="business_unit">
+          <option value="">Select</option>
+          {% for item in units %}
+          <option value="{{ item.id }}" {% if posted.business_unit == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Department *
+        <select class="input" name="department" data-required>
+          <option value="">Select</option>
+          {% for item in departments %}
+          <option value="{{ item.id }}" {% if posted.department == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Location *
+        <select class="input" name="location" data-required>
+          <option value="">Select</option>
+          {% for item in locations %}
+          <option value="{{ item.id }}" {% if posted.location == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Worker type *
+        <select class="input" name="worker_type" data-required>
+          <option value="permanent" {% if not posted.worker_type or posted.worker_type == "permanent" %}selected{% endif %}>Permanent</option>
+          <option value="contract" {% if posted.worker_type == "contract" %}selected{% endif %}>Contract</option>
+          <option value="intern" {% if posted.worker_type == "intern" %}selected{% endif %}>Intern</option>
+        </select>
+      </label>
+      <label>Reporting manager *
+        <input class="input" id="manager-find" placeholder="Search manager" autocomplete="off">
+        <select class="input" name="reporting_manager" id="manager-list" data-required>
+          <option value="">Select</option>
+          {% for item in managers %}
+          <option value="{{ item.id }}" {% if posted.reporting_manager == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Cost center
+        <select class="input" name="cost_center">
+          <option value="">Select</option>
+          {% for item in costs %}
+          <option value="{{ item.id }}" {% if posted.cost_center == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <h2>Employment terms</h2>
+    <div class="hire-grid">
+      <label>Probation policy
+        <select class="input" name="probation_months">
+          <option value="0" {% if posted.probation_months == "0" %}selected{% endif %}>No probation</option>
+          <option value="3" {% if posted.probation_months == "3" %}selected{% endif %}>3 months probation</option>
+          <option value="6" {% if not posted.probation_months or posted.probation_months == "6" %}selected{% endif %}>6 months probation</option>
+        </select>
+      </label>
+      <label>Notice period
+        <select class="input" name="notice_days">
+          <option value="30" {% if posted.notice_days == "30" %}selected{% endif %}>1 month notice</option>
+          <option value="60" {% if not posted.notice_days or posted.notice_days == "60" %}selected{% endif %}>2 months notice</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="hire-pane" data-step="3" hidden>
+    <h2>Onboarding settings</h2>
+    <label class="hire-check"><input type="checkbox" name="invite" {% if not errors or posted.invite %}checked{% endif %}> Invite employee to login</label>
+    <label class="hire-check"><input type="checkbox" name="enable_onboarding" {% if not errors or posted.enable_onboarding %}checked{% endif %}> Enable onboarding flow <button class="hire-link" id="open-tasks" type="button">Customize</button></label>
+    <h2>Leave settings</h2>
+    <div class="hire-grid">
+      <label>Leave plan
+        <select class="input"><option>{{ leave_label }}</option></select>
+      </label>
+      <label>Holiday plan
+        <select class="input" name="holiday_plan">
+          {% for name in holiday_labels %}<option>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <h2>Attendance settings</h2>
+    <label class="hire-check"><input type="checkbox" name="track_attendance" {% if not errors or posted.track_attendance %}checked{% endif %}> Attendance tracking</label>
+    <div class="hire-grid">
+      <label>Shift
+        <select class="input" name="shift">
+          <option value="">Select</option>
+          {% for item in shifts %}<option value="{{ item.id }}" {% if posted.shift == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Weekly off
+        <select class="input" name="weekly_off">
+          <option value="">Select</option>
+          {% for item in weekly_offs %}<option value="{{ item.id }}" {% if posted.weekly_off == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Attendance number
+        <input class="input" name="attendance_number" value="{{ posted.attendance_number }}" autocomplete="off">
+      </label>
+      <label>Time tracking policy
+        <select class="input"><option>Attendance capture</option></select>
+      </label>
+      <label>Penalization policy
+        <select class="input" name="penalization_policy">
+          <option value="">Select</option>
+          {% for item in penalties %}<option value="{{ item.id }}" {% if posted.penalization_policy == item.id|stringformat:"s" %}selected{% endif %}>{{ item.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Overtime
+        <select class="input" name="overtime_policy">
+          <option value="">Select</option>
+          {% for item in overtimes %}<option value="{{ item.id }}">{{ item.label }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <h2>Expense settings</h2>
+    <div class="hire-grid">
+      <label>Expense policy
+        <select class="input">
+          {% for name in expense_labels %}<option>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="hire-pane" data-step="4" hidden>
+    <div class="hire-pay">
+      <div>
+        <h2>Compensation</h2>
+        <div class="hire-grid one">
+          <label>Pay group
+            <select class="input" name="pay_group" id="pay-group">
+              {% for item in pay_groups %}
+              <option value="{{ item.id }}" {% if posted.pay_group == item.id|stringformat:"s" or not posted.pay_group and forloop.first %}selected{% endif %}>{{ item.label }}</option>
+              {% empty %}<option value="">No pay group yet</option>{% endfor %}
+            </select>
+          </label>
+          <label>Annual salary *
+            <span class="money-row">
+              <span>INR</span>
+              <input class="input" id="annual-salary" name="annual_ctc" inputmode="decimal" value="{{ posted.annual_ctc }}" placeholder="0" data-required>
+              <span>per annum</span>
+            </span>
+          </label>
+        </div>
+        <h2>Bonus</h2>
+        <div id="bonus-list"></div>
+        <button class="hire-link" id="add-bonus" type="button">+ Add bonus</button>
+        <h2>Perks</h2>
+        <div id="perk-list"></div>
+        <button class="hire-link" id="add-perk" type="button">+ Add perk</button>
+        <h2>Payroll settings</h2>
+        <label class="hire-check"><input type="checkbox" id="pf-eligible" name="pf_eligible"> Provident fund (PF) eligible</label>
+        <p class="muted">ESI is not applicable for the selected pay group.</p>
+        <div class="hire-grid">
+          <label>Salary structure type
+            <select class="input" id="structure-type">
+              <option>Range based</option>
+              <option>Custom salary structure</option>
+            </select>
+          </label>
+          <label>Tax regime to consider
+            <select class="input" name="tax_regime">
+              <option>New regime (Section 115BAC)</option>
+              <option>Old regime</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <aside class="salary-breakup">
+        <header>
+          <strong>Salary breakup</strong>
+          <label class="hire-check"><input type="checkbox" id="breakup-detail"> Detailed breakup</label>
+        </header>
+        <dl id="breakup-summary">
+          <div><dt>Regular salary</dt><dd id="sum-regular">—</dd></div>
+          <div><dt>Bonus</dt><dd id="sum-bonus">—</dd></div>
+          <div><dt>Total</dt><dd id="sum-total">—</dd></div>
+        </dl>
+        <div id="breakup-table" hidden></div>
+      </aside>
+    </div>
+  </section>
+</form>
+
+<div class="hire-mask" id="hire-mask" hidden></div>
+<aside class="hire-drawer" id="title-drawer" hidden aria-labelledby="title-heading">
+  <header>
+    <h2 id="title-heading">Add job title</h2>
+    <button class="icon-x" id="close-title" type="button" aria-label="Close">×</button>
+  </header>
+  <div class="hire-drawer-body">
+    <label>Job title *
+      <input class="input" id="new-title" placeholder="Job title" autocomplete="off">
+    </label>
+    <button class="hire-link" id="toggle-desc" type="button">+ Add description</button>
+    <label id="desc-wrap" hidden>Description
+      <textarea class="input" id="new-title-desc" rows="4"></textarea>
+    </label>
+    <p class="hire-drawer-error" id="title-error" hidden></p>
+  </div>
+  <footer>
+    <button class="btn btn-ghost" id="cancel-title" type="button">Cancel</button>
+    <button class="btn" id="save-title" type="button">Save</button>
+  </footer>
+</aside>
+<aside class="hire-drawer" id="task-drawer" hidden aria-labelledby="task-heading">
+  <header>
+    <h2 id="task-heading">Onboarding tasks</h2>
+    <button class="icon-x" id="close-tasks" type="button" aria-label="Close">×</button>
+  </header>
+  <div class="hire-drawer-body">
+    <h3>Before joining <span>0</span></h3>
+    <p class="hire-empty">No tasks to show</p>
+    <h3>After joining <span>{{ onboarding_tasks|length }}</span></h3>
+    <ul class="hire-task-list">
+      {% for task in onboarding_tasks %}<li>{{ task }}</li>{% endfor %}
+    </ul>
+  </div>
+</aside>
+
+<dialog class="confirm-dialog" id="discard-dialog">
+  <h2>Changes will be lost</h2>
+  <p>You are about to close the wizard. All your progress will be lost. Do you wish to continue?</p>
+  <div class="confirm-actions">
+    <button class="btn btn-ghost" id="discard-no" type="button">No</button>
+    <button class="btn btn-bad" id="discard-yes" type="button">Yes</button>
+  </div>
+</dialog>
+
+<template id="bonus-template">
+  <div class="extra-block">
+    <label>Bonus name
+      <input class="input bonus-name" name="bonus_name" placeholder="Bonus name">
+    </label>
+    <label>Amount
+      <input class="input bonus-amount" name="bonus_amount" inputmode="decimal" placeholder="0">
+    </label>
+    <label>Type
+      <select class="input" name="bonus_kind"><option>Fixed value</option><option>% of salary</option></select>
+    </label>
+    <label>Due date
+      <input class="input" type="date" name="bonus_due">
+    </label>
+    <label>Note
+      <textarea class="input" name="bonus_note" rows="2"></textarea>
+    </label>
+    <button class="hire-link remove-extra" type="button">Remove</button>
+  </div>
+</template>
+<template id="perk-template">
+  <div class="extra-block">
+    <label>Perk name
+      <input class="input perk-name" name="perk_name" placeholder="Perk name">
+    </label>
+    <label>Amount
+      <input class="input perk-amount" name="perk_amount" inputmode="decimal" placeholder="0">
+    </label>
+    <label>Effective from
+      <input class="input" type="date" name="perk_from">
+    </label>
+    <button class="hire-link remove-extra" type="button">Remove</button>
+  </div>
+</template>
+
+<script>
+(function () {
+  const form = document.getElementById("hire-form");
+  const next = document.getElementById("hire-next");
+  const back = document.getElementById("hire-back");
+  const skip = document.getElementById("hire-skip");
+  let step = 1;
+  const inr = (value) => "₹" + Math.round(value).toLocaleString("en-IN");
+  const show = (number) => {
+    step = number;
+    document.querySelectorAll(".hire-pane").forEach((pane) => { pane.hidden = Number(pane.dataset.step) !== number; });
+    document.querySelectorAll(".hire-steps li").forEach((item) => {
+      const current = Number(item.dataset.step);
+      item.classList.toggle("is-on", current === number);
+      item.classList.toggle("is-done", current < number);
+    });
+    back.hidden = number === 1;
+    skip.hidden = number !== 4;
+    next.textContent = number === 3 ? "Save & Continue" : number === 4 ? "Finish" : "Continue";
+    window.scrollTo(0, 0);
+  };
+  const paneOk = () => {
+    const pane = document.querySelector('.hire-pane[data-step="' + step + '"]');
+    let ok = true;
+    pane.querySelectorAll("[data-required]").forEach((field) => {
+      const bad = !String(field.value || "").trim();
+      field.classList.toggle("is-bad", bad);
+      if (bad) ok = false;
+    });
+    return ok;
+  };
+  next.addEventListener("click", () => {
+    if (step === 4) {
+      if (!paneOk()) return;
+      document.getElementById("skip-flag").value = "";
+      form.submit();
+      return;
+    }
+    if (!paneOk()) return;
+    show(step + 1);
+    if (step === 4) paintBreakup();
+  });
+  back.addEventListener("click", () => show(Math.max(1, step - 1)));
+  skip.addEventListener("click", () => {
+    document.getElementById("skip-flag").value = "1";
+    document.getElementById("annual-salary").removeAttribute("data-required");
+    form.submit();
+  });
+  const first = form.querySelector('[name="first_name"]');
+  const last = form.querySelector('[name="last_name"]');
+  const display = document.getElementById("display-name");
+  let displayTouched = false;
+  display.addEventListener("input", () => { displayTouched = true; });
+  const syncName = () => {
+    if (displayTouched) return;
+    display.value = (first.value + " " + last.value).trim();
+  };
+  first.addEventListener("input", syncName);
+  last.addEventListener("input", syncName);
+  document.getElementById("add-secondary").addEventListener("click", () => {
+    document.getElementById("secondary-wrap").hidden = false;
+  });
+  const managerFind = document.getElementById("manager-find");
+  const managerList = document.getElementById("manager-list");
+  managerFind.addEventListener("input", () => {
+    const needle = managerFind.value.trim().toLowerCase();
+    Array.from(managerList.options).forEach((option, index) => {
+      if (index === 0) return;
+      option.hidden = needle && !option.textContent.toLowerCase().includes(needle);
+    });
+  });
+  const mask = document.getElementById("hire-mask");
+  const titleDrawer = document.getElementById("title-drawer");
+  const taskDrawer = document.getElementById("task-drawer");
+  const openDrawer = (drawer) => { mask.hidden = false; drawer.hidden = false; };
+  const closeDrawers = () => { mask.hidden = true; titleDrawer.hidden = true; taskDrawer.hidden = true; };
+  document.getElementById("open-title").addEventListener("click", () => openDrawer(titleDrawer));
+  document.getElementById("open-tasks").addEventListener("click", () => openDrawer(taskDrawer));
+  document.getElementById("close-title").addEventListener("click", closeDrawers);
+  document.getElementById("cancel-title").addEventListener("click", closeDrawers);
+  document.getElementById("close-tasks").addEventListener("click", closeDrawers);
+  mask.addEventListener("click", closeDrawers);
+  document.getElementById("toggle-desc").addEventListener("click", () => {
+    document.getElementById("desc-wrap").hidden = false;
+  });
+  document.getElementById("save-title").addEventListener("click", () => {
+    const name = document.getElementById("new-title").value.trim();
+    const error = document.getElementById("title-error");
+    if (!name) {
+      error.hidden = false;
+      error.textContent = "Job title is required.";
+      return;
+    }
+    const token = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+    fetch("{% url 'people:add_title' %}", {
+      method: "POST",
+      headers: {"X-CSRFToken": token, "Content-Type": "application/x-www-form-urlencoded"},
+      body: new URLSearchParams({name: name}),
+      credentials: "same-origin",
+    }).then((response) => response.json().then((data) => ({ok: response.ok, data})))
+      .then(({ok, data}) => {
+        if (!ok) {
+          error.hidden = false;
+          error.textContent = data.error || "Could not save that title.";
+          return;
+        }
+        const select = document.getElementById("job-title");
+        let option = Array.from(select.options).find((item) => item.value === String(data.id));
+        if (!option) {
+          option = new Option(data.name, data.id, true, true);
+          select.add(option);
+        }
+        select.value = String(data.id);
+        const secondary = form.querySelector('[name="secondary_designation"]');
+        if (secondary && !Array.from(secondary.options).some((item) => item.value === String(data.id))) {
+          secondary.add(new Option(data.name, data.id));
+        }
+        document.getElementById("new-title").value = "";
+        closeDrawers();
+      })
+      .catch(() => { error.hidden = false; error.textContent = "Could not save that title."; });
+  });
+  const bindRemove = (block) => {
+    block.querySelector(".remove-extra").addEventListener("click", () => { block.remove(); paintBreakup(); });
+    block.querySelectorAll("input").forEach((input) => input.addEventListener("input", paintBreakup));
+  };
+  document.getElementById("add-bonus").addEventListener("click", () => {
+    const block = document.getElementById("bonus-template").content.firstElementChild.cloneNode(true);
+    document.getElementById("bonus-list").append(block);
+    bindRemove(block);
+  });
+  document.getElementById("add-perk").addEventListener("click", () => {
+    const block = document.getElementById("perk-template").content.firstElementChild.cloneNode(true);
+    document.getElementById("perk-list").append(block);
+    bindRemove(block);
+  });
+  const lines = {{ salary_lines|safe }};
+  const paintBreakup = () => {
+    const annual = Number(String(document.getElementById("annual-salary").value || "").replace(/,/g, "")) || 0;
+    const monthly = annual / 12;
+    let allocated = 0;
+    const rows = lines.map((line, index) => {
+      const amount = index === lines.length - 1 ? monthly - allocated : monthly * line.percent / 100;
+      allocated += amount;
+      return {name: line.name, amount: amount};
+    });
+    const basic = rows.length ? rows[0].amount : 0;
+    const pfOn = document.getElementById("pf-eligible").checked;
+    const pf = pfOn ? Math.min(basic, 15000) * 0.12 : 0;
+    let bonus = 0;
+    document.querySelectorAll(".bonus-amount, .perk-amount").forEach((input) => { bonus += Number(input.value) || 0; });
+    document.getElementById("sum-regular").textContent = annual ? inr(annual) : "—";
+    document.getElementById("sum-bonus").textContent = bonus ? inr(bonus) : "—";
+    document.getElementById("sum-total").textContent = annual || bonus ? inr(annual + bonus) : "—";
+    const table = document.getElementById("breakup-table");
+    const body = rows.map((row) => "<tr><td>" + row.name + "</td><td>" + inr(row.amount) + "</td><td>" + inr(row.amount * 12) + "</td></tr>").join("");
+    const pfRow = pf ? "<tr><td>PF employee</td><td>" + inr(pf) + "</td><td>" + inr(pf * 12) + "</td></tr>" : "";
+    table.innerHTML = "<table><thead><tr><th></th><th>Monthly</th><th>Annually</th></tr></thead><tbody><tr><th colspan='3'>Earnings</th></tr>" + body + "<tr><th colspan='3'>Deductions</th></tr>" + pfRow + "<tr><th>Net pay</th><td>" + inr(monthly - pf) + "</td><td>" + inr((monthly - pf) * 12) + "</td></tr></tbody></table>";
+  };
+  document.getElementById("annual-salary").addEventListener("input", paintBreakup);
+  document.getElementById("pf-eligible").addEventListener("change", paintBreakup);
+  document.getElementById("breakup-detail").addEventListener("change", (event) => {
+    document.getElementById("breakup-table").hidden = !event.target.checked;
+    paintBreakup();
+  });
+  const dialog = document.getElementById("discard-dialog");
+  document.getElementById("hire-cancel").addEventListener("click", () => dialog.showModal());
+  document.getElementById("discard-no").addEventListener("click", () => dialog.close());
+  document.getElementById("discard-yes").addEventListener("click", () => { window.location.href = "{% url 'people:directory' %}"; });
+  {% if errors %}show(1);{% endif %}
+})();
+</script>
+{% endblock %}

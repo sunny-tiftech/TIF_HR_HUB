@@ -1580,6 +1580,59 @@ body:has(.chat-dock) .composer-actions { margin-right: 72px; }
   .chat-back { display: inline; }
   .emoji-panel { grid-template-columns: repeat(6, 36px); left: 8px; }
 }
+.hire-form { gap: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.hire-bar { display: grid; grid-template-columns: minmax(150px, auto) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; z-index: 2; }
+.hire-bar h1 { margin: 0; font-size: 20px; white-space: nowrap; }
+.hire-steps { display: flex; justify-content: center; gap: 12px; list-style: none; margin: 0; padding: 0; min-width: 0; }
+.hire-steps li { display: flex; align-items: center; gap: 6px; color: #98a2b3; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+.hire-steps li span { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #eef2f6; color: #667085; font-size: 13px; }
+.hire-steps li.is-on { color: #12385f; }
+.hire-steps li.is-on span, .hire-steps li.is-done span { background: #12385f; color: #fff; }
+.hire-steps li.is-done span { font-size: 0; }
+.hire-steps li.is-done span::after { content: "✓"; font-size: 14px; }
+.hire-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.hire-actions .btn { align-self: center; height: 40px; }
+.hire-text { border: 0; background: transparent; color: #475467; font-weight: 700; cursor: pointer; padding: 8px 10px; }
+.hire-pane { padding: 8px 22px 28px; }
+.hire-pane[hidden] { display: none; }
+.hire-pane h2 { margin: 22px 0 12px; font-size: 16px; }
+.hire-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.hire-grid.one { grid-template-columns: 1fr; }
+.hire-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #475467; font-weight: 650; }
+.hire-check { flex-direction: row; align-items: center; gap: 8px; margin: 8px 0; }
+.hire-link { border: 0; background: transparent; color: #1d4e89; font-weight: 700; cursor: pointer; padding: 6px 0; text-align: left; }
+.hire-span { display: flex; flex-direction: column; gap: 8px; }
+.phone-row, .money-row { display: flex; gap: 8px; align-items: center; }
+.phone-row select { width: 88px; flex: none; }
+.money-row span { color: #667085; font-weight: 700; }
+.hire-note { margin: 16px 0 0; background: #e7f0fa; color: #1d4e89; border-radius: 8px; padding: 10px 12px; }
+.hire-form .is-bad { border-color: var(--bad); }
+.hire-pay { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr); gap: 18px; align-items: start; }
+.salary-breakup { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #f7f9fc; }
+.salary-breakup header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.salary-breakup dl { margin: 12px 0 0; }
+.salary-breakup dl div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e6ebf1; }
+.salary-breakup dd { margin: 0; font-weight: 750; }
+.salary-breakup table { width: 100%; margin-top: 12px; font-size: 13px; }
+.salary-breakup th, .salary-breakup td { text-align: left; padding: 6px 4px; }
+.salary-breakup td:nth-child(n+2), .salary-breakup th:nth-child(n+2) { text-align: right; }
+.extra-block { display: grid; gap: 10px; padding: 12px; margin: 8px 0; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.hire-mask { position: fixed; inset: 0; background: rgba(14, 42, 74, .35); z-index: 40; }
+.hire-drawer { position: fixed; top: 0; right: 0; width: min(420px, 100%); height: 100%; background: #fff; z-index: 41; display: flex; flex-direction: column; box-shadow: -12px 0 30px rgba(14, 42, 74, .16); }
+.hire-drawer[hidden], .hire-mask[hidden] { display: none; }
+.hire-drawer header, .hire-drawer footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.hire-drawer footer { border-bottom: 0; border-top: 1px solid var(--line); justify-content: flex-end; }
+.hire-drawer footer .btn { align-self: center; height: 40px; }
+.hire-drawer header h2 { margin: 0; font-size: 18px; }
+.hire-drawer .icon-x { border: 0; background: transparent; font-size: 24px; line-height: 1; cursor: pointer; color: #667085; }
+.hire-drawer-body { padding: 18px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.hire-drawer-error { color: var(--bad); margin: 0; }
+.hire-task-list { margin: 0; padding-left: 18px; }
+.hire-empty { margin: 0; color: #98a2b3; }
+@media (max-width: 980px) {
+  .hire-bar, .hire-pay, .hire-grid { grid-template-columns: 1fr; }
+  .hire-steps { justify-content: flex-start; overflow-x: auto; }
+}
 @media print {
   .rail, .subnav, .topbar, .no-print { display: none !important; }
   .app { display: block; }

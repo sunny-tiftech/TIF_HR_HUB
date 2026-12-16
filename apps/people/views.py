@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError
 from django.db.models import Count, Q
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -18,9 +18,9 @@ from apps.engage.models import Praise
 from apps.leave.models import LeaveRequest
 from apps.organization.models import BusinessUnit, Company, CompanyDocument, CostCenter, Department, Designation, Location
 from apps.payroll.models import EmployeeSalary
-from apps.people.forms import EmployeeCreateForm, ProfileForm
+from apps.people.forms import ProfileForm
 from apps.people.models import DocumentType, Employee, EmployeeDocument, EmployeePersonal, OnboardingTask, Resignation
-from apps.people.services import ESCALATE_AFTER_DAYS, chase_overdue_onboarding, provision_employee
+from apps.people.services import ESCALATE_AFTER_DAYS, chase_overdue_onboarding
 from apps.performance.models import Review
 
 
@@ -401,12 +401,43 @@ def document_file(request, pk):
 @login_required
 def employee_new(request):
     require(request, "people.manage")
-    form = EmployeeCreateForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        employee = provision_employee(form.cleaned_data, password="Welcome@123", request=request)
-        messages.success(request, f"{employee.full_name} can sign in with {employee.work_email} and the temporary password Welcome@123.")
-        return redirect("people:employee", code=employee.employee_code)
-    return render(request, "ui/form.html", {"form": form, "page_title": "Add employee", "crumbs": ["Org", "Directory", "New"], "submit_label": "Create employee", "cancel_href": reverse("people:directory"), "intro": "Creates the login, job, salary assignment, and opening leave balances."})
+    from apps.people.wizard import create_from_wizard, wizard_context
+
+    if request.method == "POST":
+        employee, errors = create_from_wizard(request.POST, request)
+        if employee is not None:
+            invited = request.POST.get("invite") == "on"
+            if invited:
+                messages.success(request, f"{employee.full_name} added. They can sign in with {employee.work_email} and the temporary password Welcome@123.")
+            else:
+                messages.success(request, f"{employee.full_name} added. Login is created, and no invite was sent.")
+            return redirect("people:employee", code=employee.employee_code)
+        context = wizard_context(request.POST)
+        context.update({"page_title": "Add New Employee", "errors": errors, "crumbs": ["Org", "Directory", "New"]})
+        return render(request, "people/employee_wizard.html", context)
+    context = wizard_context()
+    context.update({"page_title": "Add New Employee", "errors": [], "crumbs": ["Org", "Directory", "New"]})
+    return render(request, "people/employee_wizard.html", context)
+
+
+@login_required
+def add_job_title(request):
+    require(request, "people.manage")
+    if request.method != "POST":
+        return JsonResponse({"error": "Use the add form."}, status=405)
+    name = (request.POST.get("name") or "").strip()
+    if not name:
+        return JsonResponse({"error": "Job title is required."}, status=400)
+    existing = Designation.objects.filter(name__iexact=name).first()
+    if existing:
+        return JsonResponse({"id": existing.pk, "name": existing.name})
+    try:
+        created = Designation.objects.create(name=name[:80])
+    except IntegrityError:
+        created = Designation.objects.filter(name__iexact=name).first()
+        if created is None:
+            return JsonResponse({"error": "That job title already exists."}, status=400)
+    return JsonResponse({"id": created.pk, "name": created.name})
 
 
 @login_required

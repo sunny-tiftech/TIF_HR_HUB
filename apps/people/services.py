@@ -17,11 +17,14 @@ def provision_employee(data, password, request=None):
         user=user,
         employee_code=data["employee_code"].upper(),
         first_name=data["first_name"],
+        middle_name=data.get("middle_name", ""),
         last_name=data["last_name"],
         work_email=data["work_email"],
         phone=data.get("phone", ""),
         gender=data["gender"],
+        date_of_birth=data.get("date_of_birth"),
         date_of_joining=data["date_of_joining"],
+        probation_end=data.get("probation_end"),
         employment_status=data["employment_status"],
         employment_type=data["employment_type"],
         department=data["department"],
@@ -30,19 +33,43 @@ def provision_employee(data, password, request=None):
         business_unit=data["business_unit"],
         cost_center=data["cost_center"],
         manager=data.get("manager"),
+        notice_days=data.get("notice_days") or 30,
+        penalization_policy=data.get("penalization_policy"),
     )
-    EmployeePersonal.objects.create(employee=employee)
+    EmployeePersonal.objects.create(employee=employee, nationality=data.get("nationality") or "Indian")
+    note = "Joined"
+    secondary = data.get("secondary_designation")
+    if secondary is not None:
+        note = f"Joined. Secondary title: {secondary.name}"
     JobHistory.objects.create(
         employee=employee,
         designation=employee.designation,
         department=employee.department,
         effective_from=employee.date_of_joining,
-        note="Joined",
+        note=note,
     )
     structure = SalaryStructure.objects.filter(is_active=True).first()
-    pay_group = PayGroup.objects.filter(is_default=True).first() or PayGroup.objects.first()
+    pay_group = data.get("pay_group") or PayGroup.objects.filter(is_default=True).first() or PayGroup.objects.first()
     if structure and pay_group and data.get("annual_ctc"):
         assign_salary(employee, structure, pay_group, data["annual_ctc"], employee.date_of_joining)
+    from apps.payroll.models import BonusPayout
+
+    for bonus in data.get("bonuses") or []:
+        BonusPayout.objects.create(
+            employee=employee,
+            bonus_type=bonus["name"][:80],
+            amount=bonus["amount"],
+            comment=(bonus.get("note") or "")[:240],
+        )
+    if data.get("shift") and data.get("weekly_off"):
+        from apps.attendance.models import ShiftAssignment
+
+        ShiftAssignment.objects.create(
+            employee=employee,
+            shift=data["shift"],
+            weekly_off=data["weekly_off"],
+            effective_from=employee.date_of_joining,
+        )
     year = employee.date_of_joining.year
     for leave_type in LeaveType.objects.filter(is_paid=True):
         LeaveBalance.objects.get_or_create(
@@ -51,8 +78,9 @@ def provision_employee(data, password, request=None):
             year=year,
             defaults={"opening": leave_type.annual_quota, "accrued": 0, "used": 0, "pending": 0},
         )
-    for title in ("Collect ID proof", "Issue laptop", "Introduce the team"):
-        OnboardingTask.objects.create(employee=employee, title=title, due_on=employee.date_of_joining)
+    if data.get("enable_onboarding", True):
+        for title in ("Collect ID proof", "Issue laptop", "Introduce the team"):
+            OnboardingTask.objects.create(employee=employee, title=title, due_on=employee.date_of_joining)
     manager = data.get("manager")
     if manager is not None and getattr(manager, "work_email", ""):
         from django.urls import reverse
